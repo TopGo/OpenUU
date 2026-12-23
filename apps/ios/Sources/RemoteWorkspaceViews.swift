@@ -2449,6 +2449,7 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
     var lastShownSeq: Int = -1
     var wasRequested: Bool = false
     private var internalMutation: Bool = false
+    private var committedPrefixLength: Int = 0
     private var activeHardwarePresses: [UIKeyboardHIDUsage: (keyCode: UInt32, mods: UInt32)] = [:]
 
     override init(frame: CGRect) {
@@ -2468,6 +2469,16 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
         inputAssistantItem.trailingBarButtonGroups = []
         resetToSentinel()
         addTarget(self, action: #selector(handleEditingChanged), for: .editingChanged)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleInputModeDidChange),
+            name: UITextInputMode.currentInputModeDidChangeNotification,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     @available(*, unavailable)
@@ -2681,6 +2692,7 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
     }
 
     func textFieldDidEndEditing(_ textField: UITextField) {
+        flushCommittedTextIfIdle(allowReset: true)
         onComposingPreview?("")
         onEditingStateChanged?(false)
     }
@@ -2688,6 +2700,7 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
     func resetToSentinel() {
         internalMutation = true
         defer { internalMutation = false }
+        committedPrefixLength = 0
         text = Self.sentinel
         let end = endOfDocument
         selectedTextRange = textRange(from: end, to: end)
@@ -2698,10 +2711,41 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
         internalMutation = true
         defer { internalMutation = false }
         if (text ?? "").isEmpty {
+            committedPrefixLength = 0
             text = Self.sentinel
         }
         let end = endOfDocument
         selectedTextRange = textRange(from: end, to: end)
+    }
+
+    private func isDictatingNow() -> Bool {
+        textInputMode?.primaryLanguage == "dictation"
+    }
+
+    override func unmarkText() {
+        super.unmarkText()
+        // UIKit does NOT fire `.editingChanged` when `unmarkText()` commits marked text without changing
+        // `text` (used by iOS Dictation and third-party voice IMEs). Flush any newly unmarked text now.
+        flushCommittedTextIfIdle(allowReset: !isDictatingNow())
+    }
+
+    override func insertDictationResult(_ dictationResult: [UIDictationPhrase]) {
+        let phrase = dictationResult.map(\.text).joined()
+        if !phrase.isEmpty {
+            onComposingPreview?("")
+            onCommitText?(phrase)
+            if !isDictatingNow() {
+                resetToSentinel()
+            }
+            return
+        }
+        super.insertDictationResult(dictationResult)
+        flushCommittedTextIfIdle(allowReset: !isDictatingNow())
+    }
+
+    @objc private func handleInputModeDidChange() {
+        guard !isDictatingNow() else { return }
+        flushCommittedTextIfIdle(allowReset: true)
     }
 
     private func emitMarkedPreview() {
@@ -2714,6 +2758,10 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
     }
 
     @objc private func handleEditingChanged() {
+        flushCommittedTextIfIdle(allowReset: !isDictatingNow())
+    }
+
+    private func flushCommittedTextIfIdle(allowReset: Bool) {
         guard !internalMutation else { return }
         if markedTextRange != nil {
             emitMarkedPreview()
@@ -2733,15 +2781,45 @@ private final class DirectRemoteIMETextField: UITextField, UITextFieldDelegate {
         }
 
         if !committed.isEmpty {
-            resetToSentinel()
-            onCommitText?(committed)
+            if allowReset {
+                let pending: String
+                if committedPrefixLength > 0 && committed.count >= committedPrefixLength {
+                    pending = String(committed.dropFirst(committedPrefixLength))
+                } else {
+                    pending = committed
+                }
+                resetToSentinel()
+                if !pending.isEmpty {
+                    onCommitText?(pending)
+                }
+            } else {
+                // During active iOS Dictation, avoid mutating `self.text` (which aborts UIDictationController);
+                // stream only the newly appended suffix and reset once dictation ends.
+                if committed.count > committedPrefixLength {
+                    let delta = String(committed.dropFirst(committedPrefixLength))
+                    committedPrefixLength = committed.count
+                    if !delta.isEmpty {
+                        onCommitText?(delta)
+                    }
+                } else if committed.count < committedPrefixLength {
+                    let deletes = min(max(committedPrefixLength - committed.count, 1), 8)
+                    committedPrefixLength = committed.count
+                    for idx in 0..<deletes {
+                        onBackspace?(idx > 0 || deletes > 1)
+                    }
+                }
+            }
         } else if sentinelCount < 4 {
             let deletes = min(max(4 - sentinelCount, 1), 8)
-            resetToSentinel()
+            if allowReset {
+                resetToSentinel()
+            } else {
+                committedPrefixLength = 0
+            }
             for idx in 0..<deletes {
                 onBackspace?(idx > 0 || deletes > 1)
             }
-        } else if raw != Self.sentinel {
+        } else if allowReset && raw != Self.sentinel {
             resetToSentinel()
         }
     }

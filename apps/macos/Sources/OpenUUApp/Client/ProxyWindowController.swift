@@ -1217,6 +1217,7 @@ final class ProxyInteractiveView: NSView, @preconcurrency NSTextInputClient, NSD
         }
     }
     private var markedTextStorage = NSAttributedString()
+    private var markedSelectedRange = NSRange(location: 0, length: 0)
     private var currentRemoteCursor: NSCursor = .arrow
     private var isMouseInside = false
     private var trackingArea: NSTrackingArea?
@@ -2054,10 +2055,20 @@ final class ProxyInteractiveView: NSView, @preconcurrency NSTextInputClient, NSD
         }
     }
 
-    // MARK: - NSTextInputClient (Native Local Chinese IME Support)
+    // MARK: - NSTextInputClient (Native Local Chinese IME & Voice Dictation Support)
+
+    private func commitRemoteText(_ text: String) {
+        guard !text.isEmpty, remoteWindowID != 0 else { return }
+        bridge.sendTextCommit(windowID: remoteWindowID, text: text)
+    }
+
+    override func insertText(_ insertString: Any) {
+        insertText(insertString, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
 
     func insertText(_ string: Any, replacementRange: NSRange) {
         markedTextStorage = NSAttributedString()
+        markedSelectedRange = NSRange(location: 0, length: 0)
         let text: String
         if let str = string as? String {
             text = str
@@ -2066,9 +2077,7 @@ final class ProxyInteractiveView: NSView, @preconcurrency NSTextInputClient, NSD
         } else {
             return
         }
-        if !text.isEmpty {
-            bridge.sendTextCommit(windowID: remoteWindowID, text: text)
-        }
+        commitRemoteText(text)
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -2076,20 +2085,76 @@ final class ProxyInteractiveView: NSView, @preconcurrency NSTextInputClient, NSD
             markedTextStorage = attr
         } else if let str = string as? String {
             markedTextStorage = NSAttributedString(string: str)
+        } else {
+            markedTextStorage = NSAttributedString()
         }
+        let len = markedTextStorage.length
+        let loc = min(max(0, selectedRange.location), len)
+        let clampedLen = min(max(0, selectedRange.length), len - loc)
+        markedSelectedRange = NSRange(location: loc, length: clampedLen)
     }
 
     func unmarkText() {
+        // macOS native Dictation and many voice IMEs stream text via `setMarkedText` and finalize by calling
+        // `unmarkText()` without a follow-up `insertText`. Commit any remaining marked text before clearing it.
+        // (Normal Pinyin commits clear `markedTextStorage` in `insertText`, and Esc-cancel clears it via `setMarkedText("")`.)
+        let pending = markedTextStorage.string
         markedTextStorage = NSAttributedString()
+        markedSelectedRange = NSRange(location: 0, length: 0)
+        if !pending.isEmpty {
+            commitRemoteText(pending)
+        }
     }
 
-    func selectedRange() -> NSRange { NSRange(location: 0, length: 0) }
+    func selectedRange() -> NSRange {
+        markedTextStorage.length > 0 ? markedSelectedRange : NSRange(location: 0, length: 0)
+    }
+
     func markedRange() -> NSRange {
         markedTextStorage.length > 0 ? NSRange(location: 0, length: markedTextStorage.length) : NSRange(location: NSNotFound, length: 0)
     }
+
     func hasMarkedText() -> Bool { markedTextStorage.length > 0 }
-    func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
-    func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
+
+    func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
+        let len = markedTextStorage.length
+        guard len > 0, range.location != NSNotFound else {
+            actualRange?.pointee = NSRange(location: NSNotFound, length: 0)
+            return nil
+        }
+        let full = NSRange(location: 0, length: len)
+        let clipped = NSIntersectionRange(range, full)
+        actualRange?.pointee = clipped
+        guard clipped.length > 0 else { return nil }
+        return markedTextStorage.attributedSubstring(from: clipped)
+    }
+
+    func validAttributesForMarkedText() -> [NSAttributedString.Key] {
+        [.underlineStyle, .markedClauseSegment, .glyphInfo, .textAlternatives]
+    }
+
+    // MARK: - Accessibility Text-Input Semantics (Third-Party Voice Input Tools)
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
+    override func accessibilityValue() -> Any? { markedTextStorage.string }
+    override func accessibilitySelectedText() -> String? { "" }
+    override func accessibilitySelectedTextRange() -> NSRange { selectedRange() }
+    override func accessibilityNumberOfCharacters() -> Int { markedTextStorage.length }
+
+    override func setAccessibilitySelectedText(_ accessibilitySelectedText: String?) {
+        guard let text = accessibilitySelectedText, !text.isEmpty else { return }
+        markedTextStorage = NSAttributedString()
+        markedSelectedRange = NSRange(location: 0, length: 0)
+        commitRemoteText(text)
+    }
+
+    override func setAccessibilityValue(_ accessibilityValue: Any?) {
+        guard let text = accessibilityValue as? String, !text.isEmpty else { return }
+        markedTextStorage = NSAttributedString()
+        markedSelectedRange = NSRange(location: 0, length: 0)
+        commitRemoteText(text)
+    }
     /// Hides macOS 14+ (`Sonoma`/`Sequoia`/`Tahoe`) `CursorUIViewService`'s round floating input-source / CapsLock
     /// pill (`中`/`A`/`⇪`) over remote windows while keeping the normal Chinese Pinyin candidate bar intact.
     func preferredTextAccessoryPlacement() -> NSTextCursorAccessoryPlacement { .invisible }

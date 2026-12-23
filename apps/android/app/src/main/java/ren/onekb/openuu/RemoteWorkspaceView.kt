@@ -154,12 +154,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -270,6 +272,7 @@ fun RemoteWorkspaceView(
     var showKeyboardDock by remember { mutableStateOf(false) }
     var imeSoftKeyboardRequested by remember { mutableStateOf(false) }
     var imeRequestSeq by remember { mutableLongStateOf(0L) }
+    var hardwareFocusRequestSeq by remember { mutableLongStateOf(0L) }
     var imeComposingPreview by remember { mutableStateOf("") }
     var showSessionSheet by remember { mutableStateOf(false) }
     var showGestureGuide by remember { mutableStateOf(false) }
@@ -581,7 +584,10 @@ fun RemoteWorkspaceView(
                                 showGestureToast(L10n.t("ws.toast_toggle_fs"))
                             }
                         },
-                        onViewportLogicalSizeChanged = { viewportLogicalSize = it }
+                        onViewportLogicalSizeChanged = { viewportLogicalSize = it },
+                        onHardwareFocusRequested = {
+                            if (hardwareCaptureActive) hardwareFocusRequestSeq++
+                        }
                     )
                 }
 
@@ -590,9 +596,12 @@ fun RemoteWorkspaceView(
                         imeRequested = imeSoftKeyboardRequested,
                         imeRequestSeq = imeRequestSeq,
                         hardwareCaptureActive = hardwareCaptureActive,
+                        hardwareFocusRequestSeq = hardwareFocusRequestSeq,
+                        isMacHost = isRemoteMacHost(remotePeerOs),
                         onCommitText = { text -> viewModel.handleDirectImeInput(text) },
                         onBackspace = { isRepeat -> viewModel.sendKeyTap(MacKeyCodes.DELETE, null, isRepeat) },
                         onKeyTap = { keyCode, isRepeat -> viewModel.sendKeyTap(keyCode, null, isRepeat) },
+                        onShortcutTap = { keyCode, mods -> viewModel.sendKeyTap(keyCode, mods, false) },
                         onKeyEvent = { keyCode, isDown, isRepeat, mods ->
                             viewModel.sendKeyEvent(keyCode, isDown, isRepeat, mods)
                         },
@@ -3124,10 +3133,13 @@ private fun RemoteVideoCanvas(
     onTransientToast: (String) -> Unit,
     onThreeFingerTap: () -> Unit,
     onThreeFingerVerticalSwipe: (Boolean) -> Unit,
-    onViewportLogicalSizeChanged: (Size) -> Unit
+    onViewportLogicalSizeChanged: (Size) -> Unit,
+    onHardwareFocusRequested: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val onHardwareFocusRequestedLatest by rememberUpdatedState(onHardwareFocusRequested)
+    val hoverPointerIcon = remember(cursorKind) { PointerIcon(resolveRemotePointerIconType(cursorKind)) }
     var gestureVisual by remember(activeWindowId) { mutableStateOf(GestureVisualState()) }
 
     DisposableEffect(Unit) {
@@ -3520,6 +3532,7 @@ private fun RemoteVideoCanvas(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .pointerHoverIcon(hoverPointerIcon, overrideDescendants = true)
                 .pointerInput(touchMode, activeWindowId) {
                     coroutineScope {
                         val wheelAccumulator = MouseWheelScrollAccumulator()
@@ -3593,6 +3606,7 @@ private fun RemoteVideoCanvas(
                                         val mouseChange = event.changes.firstOrNull { it.type == PointerType.Mouse }
                                             ?: continue
                                         stopMomentum(emitEnd = true)
+                                        onHardwareFocusRequestedLatest()
                                         event.changes.forEach { if (it.type == PointerType.Mouse) it.consume() }
 
                                         val button = when {
@@ -4393,9 +4407,12 @@ private fun DirectRemoteImeHost(
     imeRequested: Boolean,
     imeRequestSeq: Long,
     hardwareCaptureActive: Boolean,
+    hardwareFocusRequestSeq: Long,
+    isMacHost: Boolean,
     onCommitText: (String) -> Unit,
     onBackspace: (isRepeat: Boolean) -> Unit,
     onKeyTap: (keyCode: Int, isRepeat: Boolean) -> Unit,
+    onShortcutTap: (keyCode: Int, modifiers: Int) -> Unit,
     onKeyEvent: (keyCode: Int, isDown: Boolean, isRepeat: Boolean, explicitModifiers: Int?) -> Unit,
     onComposingPreviewChanged: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -4403,6 +4420,7 @@ private fun DirectRemoteImeHost(
     val currentOnCommit by rememberUpdatedState(onCommitText)
     val currentOnBackspace by rememberUpdatedState(onBackspace)
     val currentOnKeyTap by rememberUpdatedState(onKeyTap)
+    val currentOnShortcutTap by rememberUpdatedState(onShortcutTap)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
     val currentOnComposing by rememberUpdatedState(onComposingPreviewChanged)
 
@@ -4424,18 +4442,22 @@ private fun DirectRemoteImeHost(
         modifier = modifier,
         factory = { ctx ->
             DirectRemoteImeEditText(ctx).apply {
+                this.isMacHost = isMacHost
                 onCommitCallback = { currentOnCommit(it) }
                 onBackspaceCallback = { currentOnBackspace(it) }
                 onKeyTapCallback = { code, rep -> currentOnKeyTap(code, rep) }
+                onShortcutTapCallback = { code, mods -> currentOnShortcutTap(code, mods) }
                 onKeyEventCallback = { code, down, rep, mods -> currentOnKeyEvent(code, down, rep, mods) }
                 onComposingCallback = { currentOnComposing(it) }
                 hostEditText = this
             }
         },
         update = { et ->
+            et.isMacHost = isMacHost
             et.onCommitCallback = { currentOnCommit(it) }
             et.onBackspaceCallback = { currentOnBackspace(it) }
             et.onKeyTapCallback = { code, rep -> currentOnKeyTap(code, rep) }
+            et.onShortcutTapCallback = { code, mods -> currentOnShortcutTap(code, mods) }
             et.onKeyEventCallback = { code, down, rep, mods -> currentOnKeyEvent(code, down, rep, mods) }
             et.onComposingCallback = { currentOnComposing(it) }
 
@@ -4457,6 +4479,7 @@ private fun DirectRemoteImeHost(
                 et.showSoftInputOnFocus = false
                 if (et.wasRequested) {
                     et.wasRequested = false
+                    et.lastHardwareFocusSeq = hardwareFocusRequestSeq
                     et.post {
                         val imm = et.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                         imm?.hideSoftInputFromWindow(et.windowToken, 0)
@@ -4465,7 +4488,8 @@ private fun DirectRemoteImeHost(
                         }
                         et.ensureCursorAtEndIfIdle()
                     }
-                } else if (!et.hasFocus()) {
+                } else if (!et.hasFocus() || et.lastHardwareFocusSeq != hardwareFocusRequestSeq) {
+                    et.lastHardwareFocusSeq = hardwareFocusRequestSeq
                     et.post {
                         if (!et.hasFocus()) {
                             et.requestFocus()
@@ -4487,13 +4511,16 @@ private fun DirectRemoteImeHost(
 }
 
 private class DirectRemoteImeEditText(context: Context) : EditText(context) {
+    var isMacHost: Boolean = true
     var onCommitCallback: ((String) -> Unit)? = null
     var onBackspaceCallback: ((Boolean) -> Unit)? = null
     var onKeyTapCallback: ((Int, Boolean) -> Unit)? = null
+    var onShortcutTapCallback: ((Int, Int) -> Unit)? = null
     var onKeyEventCallback: ((Int, Boolean, Boolean, Int?) -> Unit)? = null
     var onComposingCallback: ((String) -> Unit)? = null
 
     var lastShownSeq: Long = -1L
+    var lastHardwareFocusSeq: Long = -1L
     var wasRequested: Boolean = false
     private var internalMutation: Boolean = false
     private val activeHardwarePresses = mutableMapOf<Int, Pair<Int, Int>>()
@@ -4514,14 +4541,13 @@ private class DirectRemoteImeEditText(context: Context) : EditText(context) {
         return cs >= 0 && ce > cs
     }
 
-    private fun extractMacModifiers(event: KeyEvent): Int {
-        var mods = 0
-        if (event.isShiftPressed) mods = mods or MacModifiers.SHIFT
-        if (event.isCtrlPressed) mods = mods or MacModifiers.CONTROL
-        if (event.isAltPressed) mods = mods or MacModifiers.OPTION
-        if (event.isMetaPressed) mods = mods or MacModifiers.COMMAND
-        return mods
-    }
+    private fun extractMacModifiers(event: KeyEvent): Int = resolveHardwareMacModifiers(
+        shiftPressed = event.isShiftPressed,
+        ctrlPressed = event.isCtrlPressed,
+        altPressed = event.isAltPressed,
+        metaPressed = event.isMetaPressed,
+        mapCtrlToMacCommand = isMacHost
+    )
 
     private fun mapSpecialAndroidKeyCode(keyCode: Int): Int? = when (keyCode) {
         KeyEvent.KEYCODE_DEL -> MacKeyCodes.DELETE
@@ -4653,11 +4679,32 @@ private class DirectRemoteImeEditText(context: Context) : EditText(context) {
         return false
     }
 
+    private fun dispatchContextMenuShortcut(id: Int): Boolean {
+        val shortcut = resolveContextMenuShortcut(id, isMacHost) ?: return false
+        resetToSentinel()
+        onShortcutTapCallback?.invoke(shortcut.first, shortcut.second)
+        return true
+    }
+
+    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+        if (handlePhysicalKeyEvent(event)) {
+            return true
+        }
+        return super.dispatchKeyEventPreIme(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (handlePhysicalKeyEvent(event)) {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        if (dispatchContextMenuShortcut(id)) {
+            return true
+        }
+        return super.onTextContextMenuItem(id)
     }
 
     init {
@@ -4677,44 +4724,59 @@ private class DirectRemoteImeEditText(context: Context) : EditText(context) {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                if (internalMutation || s == null) return
-                val compStart = BaseInputConnection.getComposingSpanStart(s)
-                val compEnd = BaseInputConnection.getComposingSpanEnd(s)
-                if (compStart >= 0 && compEnd > compStart && compEnd <= s.length) {
-                    val preview = s.subSequence(compStart, compEnd).toString().replace("\u200B", "")
-                    onComposingCallback?.invoke(preview)
-                    return
-                }
-                onComposingCallback?.invoke("")
-
-                val raw = s.toString()
-                var sentinelCount = 0
-                val committed = StringBuilder()
-                for (ch in raw) {
-                    if (ch == '\u200B') sentinelCount++ else committed.append(ch)
-                }
-
-                if (committed.isNotEmpty()) {
-                    resetToSentinel()
-                    onCommitCallback?.invoke(committed.toString())
-                } else if (sentinelCount < IME_SENTINEL.length) {
-                    val deletes = (IME_SENTINEL.length - sentinelCount).coerceIn(1, 8)
-                    resetToSentinel()
-                    for (i in 0 until deletes) {
-                        onBackspaceCallback?.invoke(i > 0 || deletes > 1)
-                    }
-                } else if (raw != IME_SENTINEL) {
-                    resetToSentinel()
-                }
+                flushCommittedTextIfIdle(s)
             }
         })
+    }
+
+    private fun flushCommittedTextIfIdle(s: Editable?) {
+        if (internalMutation || s == null) return
+        val compStart = BaseInputConnection.getComposingSpanStart(s)
+        val compEnd = BaseInputConnection.getComposingSpanEnd(s)
+        if (compStart >= 0 && compEnd > compStart && compEnd <= s.length) {
+            val preview = s.subSequence(compStart, compEnd).toString().replace("\u200B", "")
+            onComposingCallback?.invoke(preview)
+            return
+        }
+        onComposingCallback?.invoke("")
+
+        val raw = s.toString()
+        var sentinelCount = 0
+        val committed = StringBuilder()
+        for (ch in raw) {
+            if (ch == '\u200B') sentinelCount++ else committed.append(ch)
+        }
+
+        if (committed.isNotEmpty()) {
+            resetToSentinel()
+            onCommitCallback?.invoke(committed.toString())
+        } else if (sentinelCount < IME_SENTINEL.length) {
+            val deletes = (IME_SENTINEL.length - sentinelCount).coerceIn(1, 8)
+            resetToSentinel()
+            for (i in 0 until deletes) {
+                onBackspaceCallback?.invoke(i > 0 || deletes > 1)
+            }
+        } else if (raw != IME_SENTINEL) {
+            resetToSentinel()
+        }
     }
 
     fun resetToSentinel() {
         internalMutation = true
         try {
-            setText(IME_SENTINEL)
-            setSelection(IME_SENTINEL.length)
+            val editable = text
+            if (editable != null) {
+                // Mutate the Editable in-place instead of calling setText(), which invokes
+                // InputMethodManager.restartInput() and aborts active Android voice dictation.
+                BaseInputConnection.removeComposingSpans(editable)
+                if (editable.toString() != IME_SENTINEL) {
+                    editable.replace(0, editable.length, IME_SENTINEL)
+                }
+                setSelection(IME_SENTINEL.length)
+            } else {
+                setText(IME_SENTINEL)
+                setSelection(IME_SENTINEL.length)
+            }
         } finally {
             internalMutation = false
         }
@@ -4752,11 +4814,32 @@ private class DirectRemoteImeEditText(context: Context) : EditText(context) {
         val base = super.onCreateInputConnection(outAttrs) ?: return null
         outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
         return object : InputConnectionWrapper(base, true) {
+            override fun performContextMenuAction(id: Int): Boolean {
+                if (dispatchContextMenuShortcut(id)) {
+                    return true
+                }
+                return super.performContextMenuAction(id)
+            }
+
             private fun isComposingNow(): Boolean {
                 val s = text ?: return false
                 val cs = BaseInputConnection.getComposingSpanStart(s)
                 val ce = BaseInputConnection.getComposingSpanEnd(s)
                 return cs >= 0 && ce > cs
+            }
+
+            override fun finishComposingText(): Boolean {
+                val result = super.finishComposingText()
+                // Voice IMEs often stream via setComposingText() and finalize via finishComposingText(),
+                // which strips the composing span without firing TextWatcher.afterTextChanged().
+                flushCommittedTextIfIdle(text)
+                return result
+            }
+
+            override fun commitText(textToCommit: CharSequence?, newCursorPosition: Int): Boolean {
+                val result = super.commitText(textToCommit, newCursorPosition)
+                flushCommittedTextIfIdle(text)
+                return result
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {

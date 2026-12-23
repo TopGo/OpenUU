@@ -4,6 +4,36 @@ This file tracks key updates for each OpenUU release and stays in sync with GitH
 
 本文件记录 OpenUU 各版本的核心更新内容，并与 GitHub Releases 发布说明保持同步。自 `v0.7.15` 起，所有发布说明均同步提供**英文**与**简体中文**版本。
 
+## [v0.13.0-exp.6] - 2026-12-22 (Beta Pre-release)
+
+### English
+
+**Fixed voice input / dictation text delivery to the remote host across desktop and mobile clients (macOS, Windows, iOS, Android, and HarmonyOS), plus Android external pointer cursor mapping.**
+
+#### 1. Cross-Platform Voice Input / Dictation Fix
+- **macOS (`ProxyInteractiveView`).** Commit remaining marked text in `unmarkText()` instead of discarding it (fixing macOS native Dictation and voice IMEs that finalize via `unmarkText()`), implement `attributedSubstring(forProposedRange:actualRange:)` and `.textAlternatives` marked attributes, and expose Accessibility text-input semantics (`AXTextArea` / `AXSelectedText` / `AXValue`) for third-party voice tools.
+- **Windows (`ProxyWindow`).** Embedded a transparent TSF/UIA `TextBox` sink (`ImeTextSink`) inside `InteractiveSurface` so Windows Voice Typing (`Win+H`) and modern TSF voice IMEs detect a real editable text control and deliver committed dictation text without interfering with shortcuts, control keys, or CJK IME composition.
+- **iOS (`DirectRemoteIMETextField`).** Overrode `unmarkText()` and `insertDictationResult(_:)` so dictation finalized via `unmarkText()` is flushed to the remote host, and tracked incremental prefix deltas during active iOS Dictation (`textInputMode?.primaryLanguage == "dictation"`) instead of mutating `text` mid-dictation.
+- **Android (`DirectRemoteImeEditText`).** Overrode `finishComposingText()` and `commitText(...)` in `InputConnectionWrapper` so voice IMEs that finalize via `finishComposingText()` flush immediately, and switched `resetToSentinel()` to in-place `Editable.replace(...)` so `InputMethodManager.restartInput()` does not abort continuous voice recording. Also added remote desktop pointer cursor mapping (`AndroidRemoteInputMapper`).
+- **HarmonyOS (`RemoteSurfaceCanvas`).** Narrowed `suppressSinkChange` to ignore only the sentinel reset echo (`\u200B`) so rapid voice chunks are never dropped.
+
+#### 2. Includes All `v0.13.0-exp.5` Updates
+- Direct/P2P Unlimited Quality (`quality_mode = 99`) smoothness fix & bitrate tuning (`16–80 Mbps`, `1.35×` peak), proxy resize stability, Debug HUD live link route, and Windows layout fixes.
+
+### 简体中文
+
+**修复全平台（macOS、Windows、iOS、Android、鸿蒙）语音输入/听写文字无法传递到被控端的问题，并补充 Android 外接指针光标形状映射。**
+
+#### 1. 全平台语音输入 / 听写修复
+- **macOS（`ProxyInteractiveView`）。** 修复 `unmarkText()` 直接丢弃未提交组合文本的问题（解决系统听写及语音输入法通过 `unmarkText()` 上屏时丢字），补齐 `attributedSubstring` 与 `.textAlternatives` 听写属性，并暴露 Accessibility 文本框语义（`AXTextArea` / `AXSelectedText` / `AXValue`）以兼容第三方桌面语音工具。
+- **Windows（`ProxyWindow`）。** 在 `InteractiveSurface` 内嵌透明 TSF/UIA `TextBox` 接收器（`ImeTextSink`），使 Windows 自带语音输入（`Win+H`）与现代 TSF 语音输入法能够识别真实文本框并稳定投递语音文本，同时不影响原有快捷键、控制键及中文拼音输入。
+- **iOS（`DirectRemoteIMETextField`）。** 覆写 `unmarkText()` 与 `insertDictationResult(_:)` 解决听写结束不触发 `.editingChanged` 导致文字卡死的问题；在系统听写进行中改用增量前缀追踪而非直接改写 `text`，避免中断 iOS 实时流式听写。
+- **Android（`DirectRemoteImeEditText`）。** 在 `InputConnectionWrapper` 中覆写 `finishComposingText()` 与 `commitText(...)` 解决语音输入法结束组合不触发 `afterTextChanged` 的问题，并将 `resetToSentinel()` 改为原地 `Editable.replace(...)` 避免 `restartInput()` 中断连续语音录音；同步包含 Android 远端桌面指针光标映射。
+- **鸿蒙（`RemoteSurfaceCanvas`）。** 仅在哨兵回声（`\u200B`）时抑制变更事件，避免连续语音分片被误丢弃。
+
+#### 2. 包含 `v0.13.0-exp.5` 全部更新
+- 直连 / P2P「无限制画质（`quality_mode = 99`）」流畅度修复与码率调优（`16–80 Mbps`，峰值 `1.35×`）、代理窗口缩放防抖、调试浮窗实时链路展示及 Windows 按钮换行修复。
+
 ## [v0.13.0-exp.5] - 2026-12-21 (Beta Pre-release)
 
 ### English

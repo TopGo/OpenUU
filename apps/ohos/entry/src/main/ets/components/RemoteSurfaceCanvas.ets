@@ -355,9 +355,11 @@ export struct RemoteSurfaceCanvas {
   }
 
   private handleHiddenImeTextChange(val: string): void {
-    if (this.suppressSinkChange) {
+    if (this.suppressSinkChange && val === '\u200B') {
+      this.suppressSinkChange = false;
       return;
     }
+    this.suppressSinkChange = false;
     // Sentinel '\u200B' was deleted -> Backspace
     if (val.length === 0) {
       OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_BACKSPACE, true, false, 0);
@@ -368,11 +370,13 @@ export struct RemoteSurfaceCanvas {
         OpenUUNative.sendTextCommit(this.windowId, committed);
       }
     }
-    this.suppressSinkChange = true;
-    this.hiddenImeSink = '\u200B';
-    setTimeout(() => {
-      this.suppressSinkChange = false;
-    }, 0);
+    if (val !== '\u200B') {
+      this.suppressSinkChange = true;
+      this.hiddenImeSink = '\u200B';
+      setTimeout(() => {
+        this.suppressSinkChange = false;
+      }, 0);
+    }
   }
 
   private handleDesktopKeyEvent(event: KeyEvent): boolean {

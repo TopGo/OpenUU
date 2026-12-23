@@ -1145,6 +1145,7 @@ class OpenUUViewModel(application: Application) : AndroidViewModel(application),
         _showAppLauncher.value = true
         _manualFullscreen.value = false
         _remotePeerOs.value = ""
+        _cursorKind.value = "arrow"
         userOverrodeTouchModeInSession = false
         _hasLoadedInstalledApps.value = false
         _appLibraryTab.value = RemoteAppLibraryTab.RUNNING

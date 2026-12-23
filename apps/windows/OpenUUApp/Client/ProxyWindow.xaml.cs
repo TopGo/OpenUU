@@ -88,6 +88,10 @@ public partial class ProxyWindow : Window
     private bool _isDraggingCapsuleMove;
     private bool _isDraggingFromDetachedBar;
     private CapsuleMaximizeSnapshot? _capsuleMaximizeSnapshot;
+    private bool _isImeComposing;
+    private bool _suppressImeSinkTextChanged;
+    private bool _imeSinkClearScheduled;
+    private int _imeSinkCommittedLen;
     private int _openPillMenuCount;
     private Win32Interop.POINT _capsuleDragStartCursorPx;
     private Win32Interop.POINT _capsuleDragStartWindowPx;
@@ -207,7 +211,7 @@ public partial class ProxyWindow : Window
         SourceInitialized += OnSourceInitialized;
         Loaded += (_, _) =>
         {
-            InteractiveSurface.Focus();
+            FocusInputSurface();
             if (!IsFloatingPopover && _isTitlebarDetached)
             {
                 EnsureDetachedBarAttached();
@@ -275,8 +279,18 @@ public partial class ProxyWindow : Window
         InteractiveSurface.IsKeyboardFocusWithinChanged += (_, _) =>
         {
             if (!InteractiveSurface.IsKeyboardFocusWithin)
+            {
+                _isImeComposing = false;
                 ReleaseAllTrackedKeys();
+            }
         };
+        InteractiveSurface.GotKeyboardFocus += (_, e) =>
+        {
+            if (ReferenceEquals(e.NewFocus, InteractiveSurface))
+                ImeTextSink.Focus();
+        };
+        TextCompositionManager.AddPreviewTextInputStartHandler(ImeTextSink, OnImePreviewTextInputStart);
+        TextCompositionManager.AddPreviewTextInputUpdateHandler(ImeTextSink, OnImePreviewTextInputUpdate);
         TextCompositionManager.AddTextInputHandler(InteractiveSurface, OnSurfaceTextInput);
 
         DragEnter += OnWindowDragEnter;
@@ -1205,7 +1219,7 @@ public partial class ProxyWindow : Window
             return;
         }
 
-        InteractiveSurface.Focus();
+        FocusInputSurface();
         var local = e.GetPosition(InteractiveSurface);
         _lastMouseLocalPt = local;
         UpdateDebugHudDodge(local);
@@ -1424,8 +1438,47 @@ public partial class ProxyWindow : Window
         }
     }
 
+    private void FocusInputSurface()
+    {
+        if (!ImeTextSink.IsKeyboardFocused && !ImeTextSink.Focus())
+        {
+            InteractiveSurface.Focus();
+        }
+    }
+
+    private void OnImePreviewTextInputStart(object sender, TextCompositionEventArgs e)
+    {
+        _isImeComposing = true;
+    }
+
+    private void OnImePreviewTextInputUpdate(object sender, TextCompositionEventArgs e)
+    {
+        bool wasComposing = _isImeComposing;
+        _isImeComposing = !string.IsNullOrEmpty(e.TextComposition?.CompositionText);
+        if (wasComposing && !_isImeComposing)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FlushImeSinkIfNeeded));
+        }
+    }
+
+    private void FlushImeSinkIfNeeded()
+    {
+        if (_suppressImeSinkTextChanged || _isImeComposing || _currentWindowId == 0)
+            return;
+        string raw = ImeTextSink.Text ?? string.Empty;
+        if (raw.Length > _imeSinkCommittedLen)
+        {
+            string delta = raw[_imeSinkCommittedLen..];
+            _imeSinkCommittedLen = raw.Length;
+            if (!string.IsNullOrEmpty(delta))
+                CommitTextWithNewlines(delta);
+            ScheduleImeSinkReset();
+        }
+    }
+
     private void OnSurfaceTextInput(object sender, TextCompositionEventArgs e)
     {
+        _isImeComposing = false;
         if (_currentWindowId == 0 || string.IsNullOrEmpty(e.Text))
             return;
 
@@ -1436,6 +1489,92 @@ public partial class ProxyWindow : Window
             _bridge.SendTextCommit(_currentWindowId, printable);
             e.Handled = true;
         }
+    }
+
+    private void OnImeTextSinkTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressImeSinkTextChanged || _isImeComposing || _currentWindowId == 0)
+            return;
+
+        string raw = ImeTextSink.Text ?? string.Empty;
+        if (raw.Length == 0)
+        {
+            _imeSinkCommittedLen = 0;
+            return;
+        }
+
+        if (raw.Length < _imeSinkCommittedLen)
+        {
+            _imeSinkCommittedLen = raw.Length;
+            ScheduleImeSinkReset();
+            return;
+        }
+
+        string delta = raw[_imeSinkCommittedLen..];
+        _imeSinkCommittedLen = raw.Length;
+        if (!string.IsNullOrEmpty(delta))
+        {
+            CommitTextWithNewlines(delta);
+        }
+        ScheduleImeSinkReset();
+    }
+
+    private void CommitTextWithNewlines(string text)
+    {
+        var sb = new System.Text.StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (ch == '\r' || ch == '\n')
+            {
+                if (ch == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
+                    i++;
+                if (sb.Length > 0)
+                {
+                    _bridge.SendTextCommit(_currentWindowId, sb.ToString());
+                    sb.Clear();
+                }
+                _bridge.SendKey(_currentWindowId, 36 /* Mac Return */, isDown: true, isRepeat: false, modifiers: 0);
+                _bridge.SendKey(_currentWindowId, 36 /* Mac Return */, isDown: false, isRepeat: false, modifiers: 0);
+            }
+            else if (ch >= ' ')
+            {
+                sb.Append(ch);
+            }
+        }
+        if (sb.Length > 0)
+        {
+            _bridge.SendTextCommit(_currentWindowId, sb.ToString());
+        }
+    }
+
+    private void ScheduleImeSinkReset()
+    {
+        if (_imeSinkClearScheduled)
+            return;
+        _imeSinkClearScheduled = true;
+        // Clear asynchronously outside WPF's TSF TextStore edit lock so continuous Win+H dictation stays alive.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            _imeSinkClearScheduled = false;
+            if (_isImeComposing)
+                return;
+            if (string.IsNullOrEmpty(ImeTextSink.Text))
+            {
+                _imeSinkCommittedLen = 0;
+                return;
+            }
+            _suppressImeSinkTextChanged = true;
+            try
+            {
+                ImeTextSink.Text = string.Empty;
+                _imeSinkCommittedLen = 0;
+            }
+            finally
+            {
+                _suppressImeSinkTextChanged = false;
+            }
+        }));
     }
 
     // ========================================================================
@@ -1608,7 +1747,7 @@ public partial class ProxyWindow : Window
             _capsuleMaximizeSnapshot = null;
             RepositionDetachedBar();
             ReportDisplayLongEdge();
-            InteractiveSurface.Focus();
+            FocusInputSurface();
             return;
         }
 
@@ -1633,7 +1772,7 @@ public partial class ProxyWindow : Window
             RepositionDetachedBar();
             ReportDisplayLongEdge();
             OnWindowMovedByUser?.Invoke();
-            InteractiveSurface.Focus();
+            FocusInputSurface();
             return;
         }
 
@@ -1681,7 +1820,7 @@ public partial class ProxyWindow : Window
         RepositionDetachedBar();
         ReportDisplayLongEdge();
         OnWindowMovedByUser?.Invoke();
-        InteractiveSurface.Focus();
+        FocusInputSurface();
     }
 
     private void HoverTitlebarPill_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -1760,7 +1899,7 @@ public partial class ProxyWindow : Window
             if (!insideTopBand)
                 HoverTitlebarPill.Visibility = Visibility.Collapsed;
         }
-        InteractiveSurface.Focus();
+        FocusInputSurface();
     }
 
     private void MoveWindowWithPhysicalCursorDelta(
@@ -1814,7 +1953,7 @@ public partial class ProxyWindow : Window
                 if (!insideTopBand)
                     HoverTitlebarPill.Visibility = Visibility.Collapsed;
             }
-            InteractiveSurface.Focus();
+            FocusInputSurface();
         };
         menu.IsOpen = true;
     }
@@ -2198,7 +2337,7 @@ public partial class ProxyWindow : Window
             _isDraggingFromDetachedBar = false;
             _suppressResizeSendUntilMs = Math.Max(_suppressResizeSendUntilMs, Environment.TickCount64 + 300);
             (sender as UIElement)?.ReleaseMouseCapture();
-            InteractiveSurface.Focus();
+            FocusInputSurface();
             return;
         }
         if (_detachedDragUsesWin32Pos)
@@ -2220,7 +2359,7 @@ public partial class ProxyWindow : Window
         _isDraggingFromDetachedBar = false;
         _suppressResizeSendUntilMs = Math.Max(_suppressResizeSendUntilMs, Environment.TickCount64 + 300);
         (sender as UIElement)?.ReleaseMouseCapture();
-        InteractiveSurface.Focus();
+        FocusInputSurface();
         e.Handled = true;
     }
 
@@ -2229,7 +2368,7 @@ public partial class ProxyWindow : Window
         if (!_isDraggingFromDetachedBar) return;
         _isDraggingFromDetachedBar = false;
         _suppressResizeSendUntilMs = Math.Max(_suppressResizeSendUntilMs, Environment.TickCount64 + 300);
-        InteractiveSurface.Focus();
+        FocusInputSurface();
     }
 
     public void SetAudioMuted(bool muted)

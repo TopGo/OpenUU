@@ -31,6 +31,30 @@
               Focusable="True"
               InputMethod.IsInputMethodEnabled="True">
 
+            <!-- Hidden TSF / UIA TextBox sink so Windows Voice Typing (Win+H) and TSF voice IMEs
+                 detect a real editable text control and deliver committed dictation text. -->
+            <TextBox x:Name="ImeTextSink"
+                     Width="2"
+                     Height="2"
+                     Opacity="0.01"
+                     HorizontalAlignment="Left"
+                     VerticalAlignment="Top"
+                     BorderThickness="0"
+                     Padding="0"
+                     Margin="0"
+                     Background="Transparent"
+                     Foreground="Transparent"
+                     CaretBrush="Transparent"
+                     SelectionBrush="Transparent"
+                     AcceptsReturn="False"
+                     AcceptsTab="False"
+                     IsHitTestVisible="False"
+                     IsTabStop="False"
+                     IsUndoEnabled="False"
+                     SpellCheck.IsEnabled="False"
+                     InputMethod.IsInputMethodEnabled="True"
+                     TextChanged="OnImeTextSinkTextChanged" />
+
             <!-- Hardware/MediaFoundation Decoded Remote Video Frame -->
             <Image x:Name="VideoImage"
                    Stretch="Fill"
