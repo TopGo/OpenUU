@@ -986,6 +986,11 @@ final class AppState: ObservableObject {
         inputInjector.onUserInputActivity = {
             sp.wakeDisplay(force: false)
         }
+        inputInjector.onWindowUserInput = { [weak self] winID in
+            Task { @MainActor in
+                self?.captureManager.notifyUserInput(windowID: winID)
+            }
+        }
         updateHostPowerAssertions()
 
         // Multi-host clipboard broadcast (local -> Host client + ALL connected remote Macs!)

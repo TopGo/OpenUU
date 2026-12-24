@@ -398,6 +398,8 @@ final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @un
     private var expectedCaptureHeight: Int = 0
     private var idleRefineWorkItem: DispatchWorkItem?
     private var idleRefinement = IdleRefinementState()
+    private var inputProbeWorkItem: DispatchWorkItem?
+    private var inputProbeGeneration: UInt64 = 0
 
     var onEncodedFrame: ((_ codec: UInt8, _ flags: UInt8, _ windowID: UInt32, _ ptsUS: UInt64, _ width: UInt16, _ height: UInt16, _ data: Data) -> Void)?
     var onContentInsetDetected: ((_ windowID: UInt32, _ insetOrigin: CGPoint, _ croppedLogicalSize: CGSize) -> Void)?
@@ -1396,9 +1398,70 @@ final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @un
                 self.idleRefineWorkItem?.cancel()
                 self.idleRefineWorkItem = nil
                 self.idleRefinement.reset()
+                self.inputProbeWorkItem?.cancel()
+                self.inputProbeWorkItem = nil
+                self.inputProbeGeneration &+= 1
             } else if wasPaused {
                 self.requestKeyframeOnQueue()
             }
+        }
+    }
+
+    /// Wakes up stale/idle streams after user input: if ScreenCaptureKit does not deliver a fresh
+    /// `.complete` frame within 90 ms (e.g. a subtle button/caret/overlay change missed by WindowServer),
+    /// captures one on-demand frame and encodes it only if pixels actually changed.
+    func notifyUserInput() {
+        captureQueue.async { [weak self] in
+            guard let self,
+                  !self.streamPaused,
+                  self.stream != nil,
+                  self.currentFilter != nil,
+                  self.currentConfig != nil,
+                  self.compressionSession != nil else { return }
+
+            self.inputProbeWorkItem?.cancel()
+            self.inputProbeGeneration &+= 1
+            let probeGen = self.inputProbeGeneration
+            let encGen = self.encoderGeneration
+            let item = DispatchWorkItem { [weak self] in
+                guard let self,
+                      !self.streamPaused,
+                      self.inputProbeGeneration == probeGen,
+                      self.encoderGeneration == encGen,
+                      let activeStream = self.stream,
+                      let filter = self.currentFilter,
+                      let cfg = self.currentConfig else { return }
+                self.inputProbeWorkItem = nil
+                Task { [weak self] in
+                    guard let self,
+                          let shotBuffer = try? await SCScreenshotManager.captureSampleBuffer(
+                              contentFilter: filter,
+                              configuration: cfg
+                          ) else { return }
+                    let wrapped = SendableSampleBuffer(value: shotBuffer)
+                    self.captureQueue.async { [weak self] in
+                        guard let self,
+                              !self.streamPaused,
+                              self.stream === activeStream,
+                              self.encoderGeneration == encGen,
+                              self.inputProbeGeneration == probeGen,
+                              let newImage = CMSampleBufferGetImageBuffer(wrapped.value) else { return }
+                        let candidate: CVPixelBuffer
+                        if let crop = self.pixelCropRect, let cropped = self.cropBGRAPixelBuffer(newImage, crop: crop) {
+                            candidate = cropped
+                        } else {
+                            candidate = newImage
+                        }
+                        if let prev = self.lastEncodedPixelBuffer,
+                           Self.pixelBuffersEqual(prev, candidate) {
+                            return
+                        }
+                        self.encodeCapturedSampleBuffer(wrapped.value, ignoreIdleStatus: true)
+                    }
+                }
+            }
+            self.inputProbeWorkItem = item
+            self.captureQueue.asyncAfter(deadline: .now() + .milliseconds(90), execute: item)
         }
     }
 
@@ -1485,6 +1548,9 @@ final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @un
             self.idleRefineWorkItem?.cancel()
             self.idleRefineWorkItem = nil
             self.idleRefinement.reset()
+            self.inputProbeWorkItem?.cancel()
+            self.inputProbeWorkItem = nil
+            self.inputProbeGeneration &+= 1
             self.lastEncodedPixelBuffer = nil
             self.croppedPixelBuffer = nil
             self.invalidateAllEncoders()
@@ -1631,6 +1697,9 @@ final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @un
         Self.tagBufferWithCanonicalSRGB(bufferToEncode)
 
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        self.inputProbeWorkItem?.cancel()
+        self.inputProbeWorkItem = nil
+        self.inputProbeGeneration &+= 1
         self.lastEncodedPixelBuffer = bufferToEncode
         self.lastEncodedPTS = pts
         let wasFirstFrame = (self.encodedFrameCount == 0)
@@ -1720,6 +1789,67 @@ final class ScreenCaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @un
         }
         idleRefineWorkItem = item
         captureQueue.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    static func pixelBuffersEqual(_ lhs: CVPixelBuffer, _ rhs: CVPixelBuffer) -> Bool {
+        let fmt = CVPixelBufferGetPixelFormatType(lhs)
+        guard fmt == CVPixelBufferGetPixelFormatType(rhs),
+              CVPixelBufferGetWidth(lhs) == CVPixelBufferGetWidth(rhs),
+              CVPixelBufferGetHeight(lhs) == CVPixelBufferGetHeight(rhs) else {
+            return false
+        }
+        let planes = CVPixelBufferGetPlaneCount(lhs)
+        guard planes == CVPixelBufferGetPlaneCount(rhs) else { return false }
+
+        CVPixelBufferLockBaseAddress(lhs, .readOnly)
+        CVPixelBufferLockBaseAddress(rhs, .readOnly)
+        defer {
+            CVPixelBufferUnlockBaseAddress(rhs, .readOnly)
+            CVPixelBufferUnlockBaseAddress(lhs, .readOnly)
+        }
+
+        if planes == 0 {
+            guard fmt == kCVPixelFormatType_32BGRA,
+                  let lBase = CVPixelBufferGetBaseAddress(lhs),
+                  let rBase = CVPixelBufferGetBaseAddress(rhs) else {
+                return false
+            }
+            let h = CVPixelBufferGetHeight(lhs)
+            let rowBytes = CVPixelBufferGetWidth(lhs) * 4
+            let lStride = CVPixelBufferGetBytesPerRow(lhs)
+            let rStride = CVPixelBufferGetBytesPerRow(rhs)
+            guard rowBytes <= lStride, rowBytes <= rStride else { return false }
+            for y in 0..<h {
+                if memcmp(lBase.advanced(by: y * lStride), rBase.advanced(by: y * rStride), rowBytes) != 0 {
+                    return false
+                }
+            }
+            return true
+        }
+
+        guard fmt == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ||
+              fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange else {
+            return false
+        }
+        for plane in 0..<planes {
+            guard let lBase = CVPixelBufferGetBaseAddressOfPlane(lhs, plane),
+                  let rBase = CVPixelBufferGetBaseAddressOfPlane(rhs, plane) else {
+                return false
+            }
+            let h = CVPixelBufferGetHeightOfPlane(lhs, plane)
+            guard h == CVPixelBufferGetHeightOfPlane(rhs, plane) else { return false }
+            let bytesPerPixel = plane == 0 ? 1 : 2
+            let rowBytes = CVPixelBufferGetWidthOfPlane(lhs, plane) * bytesPerPixel
+            let lStride = CVPixelBufferGetBytesPerRowOfPlane(lhs, plane)
+            let rStride = CVPixelBufferGetBytesPerRowOfPlane(rhs, plane)
+            guard rowBytes <= lStride, rowBytes <= rStride else { return false }
+            for y in 0..<h {
+                if memcmp(lBase.advanced(by: y * lStride), rBase.advanced(by: y * rStride), rowBytes) != 0 {
+                    return false
+                }
+            }
+        }
+        return true
     }
 
     private static func hasVisibleBGRAPixels(_ pixelBuffer: CVPixelBuffer) -> Bool {

@@ -21,9 +21,15 @@ run_worker_first = ["/v1/*", "/health"]
 
 [observability]
 enabled = true
+head_sampling_rate = 0.05
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 0.05
+invocation_logs = true
 
 [observability.traces]
-enabled = true
+enabled = false
 
 [[d1_databases]]
 binding = "DB"

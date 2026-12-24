@@ -4,13 +4,16 @@
 //! `MobileViewportCoordinator`, `HostAudioStreamer`, clipboard sync, and file drop reception.
 
 use std::collections::{HashMap, HashSet};
+use std::io::Write;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::bridge::{BridgeEvent, CoreBridge};
+use crate::client::clipboard::sha256_hex;
 use crate::host::desktop_catalog::{
     is_zoomable_app_identifier, process_comm_name, resolve_icon_png_b64, DesktopAppCatalog,
 };
@@ -188,9 +191,13 @@ pub struct HostSessionCoordinator {
     bound_port: AtomicU32,
     active_pin: Mutex<String>,
     running: AtomicBool,
+    client_connected: AtomicBool,
+    clipboard_sync_enabled: AtomicBool,
+    last_clipboard_hash: Mutex<String>,
     target_fps: AtomicU32,
     dynamic_res: AtomicBool,
     closed: AtomicBool,
+    capture_wake: (Mutex<bool>, Condvar),
 }
 
 impl HostSessionCoordinator {
@@ -226,9 +233,13 @@ impl HostSessionCoordinator {
             bound_port: AtomicU32::new(0),
             active_pin: Mutex::new(prefs.host_pin.clone()),
             running: AtomicBool::new(false),
+            client_connected: AtomicBool::new(false),
+            clipboard_sync_enabled: AtomicBool::new(prefs.clipboard_sync),
+            last_clipboard_hash: Mutex::new(String::new()),
             target_fps: AtomicU32::new(prefs.target_fps.clamp(20, 60)),
             dynamic_res: AtomicBool::new(prefs.dynamic_resolution),
             closed: AtomicBool::new(false),
+            capture_wake: (Mutex::new(false), Condvar::new()),
         });
 
         if prefs.host_enabled {
@@ -247,12 +258,41 @@ impl HostSessionCoordinator {
             .spawn(move || c_capture.x11_and_topology_worker_loop())
             .expect("spawn host capture loop");
 
+        let c_clip = coord.clone();
+        thread::Builder::new()
+            .name("openuu-host-clipboard".to_string())
+            .spawn(move || c_clip.clipboard_poll_loop())
+            .expect("spawn host clipboard loop");
+
         coord
     }
 
     pub fn shutdown(&self) {
         self.closed.store(true, Ordering::Relaxed);
+        self.notify_capture_wakeup();
         let _ = self.set_enabled(false);
+    }
+
+    fn notify_capture_wakeup(&self) {
+        let (lock, cvar) = &self.capture_wake;
+        if let Ok(mut woken) = lock.lock() {
+            *woken = true;
+            cvar.notify_one();
+        }
+    }
+
+    fn wait_capture_budget(&self, timeout: Duration) {
+        let (lock, cvar) = &self.capture_wake;
+        if let Ok(mut woken) = lock.lock() {
+            if !*woken {
+                if let Ok((guard, _)) = cvar.wait_timeout(woken, timeout) {
+                    woken = guard;
+                } else {
+                    return;
+                }
+            }
+            *woken = false;
+        }
     }
 
     fn ensure_x11(&self) -> Option<Arc<X11HostBackend>> {
@@ -303,6 +343,7 @@ impl HostSessionCoordinator {
                 BridgeEvent::Status(msg) => {
                     let lc = msg.to_ascii_lowercase();
                     if lc.starts_with("client connected:") {
+                        self.client_connected.store(true, Ordering::Relaxed);
                         // Replacing an active peer need not emit a disconnect first.
                         if let Ok(mut sess) = self.session.lock() {
                             sess.reset_network();
@@ -318,6 +359,7 @@ impl HostSessionCoordinator {
     }
 
     fn on_client_disconnected(&self) {
+        self.client_connected.store(false, Ordering::Relaxed);
         self.audio_streamer.set_active_scope(false);
         if let Ok(mut sess) = self.session.lock() {
             sess.clear_streams();
@@ -363,6 +405,7 @@ impl HostSessionCoordinator {
                 ..
             } => {
                 self.handle_mouse(window_id, x, y, event_type, button);
+                self.notify_capture_wakeup();
             }
             ControlEvent::Scroll {
                 window_id,
@@ -373,6 +416,7 @@ impl HostSessionCoordinator {
                 ..
             } => {
                 self.handle_scroll(window_id, x, y, delta_x, delta_y);
+                self.notify_capture_wakeup();
             }
             ControlEvent::Key {
                 window_id,
@@ -382,9 +426,11 @@ impl HostSessionCoordinator {
                 ..
             } => {
                 self.handle_key(window_id, key_code, is_down, modifiers);
+                self.notify_capture_wakeup();
             }
             ControlEvent::TextCommit { window_id, text } => {
                 self.handle_text_commit(window_id, &text);
+                self.notify_capture_wakeup();
             }
             ControlEvent::AudioControl {
                 audio_enabled,
@@ -489,6 +535,19 @@ impl HostSessionCoordinator {
             }
             ControlEvent::FileDrop { local_path, .. } => {
                 self.handle_incoming_file_drop(&local_path);
+            }
+            ControlEvent::ClipboardSync {
+                content_hash,
+                clip_kind,
+                text,
+                ..
+            } => {
+                if self.clipboard_sync_enabled.load(Ordering::Relaxed)
+                    && clip_kind == 0
+                    && !text.is_empty()
+                {
+                    self.apply_remote_clipboard_text(&content_hash, &text);
+                }
             }
             _ => {}
         }
@@ -1068,6 +1127,53 @@ impl HostSessionCoordinator {
         }
     }
 
+    fn apply_remote_clipboard_text(&self, content_hash: &str, text: &str) {
+        let effective_hash = if content_hash.is_empty() {
+            sha256_hex(text.as_bytes())
+        } else {
+            content_hash.to_string()
+        };
+        let text_sha = sha256_hex(text.as_bytes());
+        if let Ok(mut guard) = self.last_clipboard_hash.lock() {
+            if *guard == effective_hash || *guard == text_sha {
+                return;
+            }
+            *guard = text_sha;
+        }
+        write_system_clipboard_text(text);
+    }
+
+    fn clipboard_poll_loop(self: Arc<Self>) {
+        while !self.closed.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(650));
+            if !self.client_connected.load(Ordering::Relaxed)
+                || !self.clipboard_sync_enabled.load(Ordering::Relaxed)
+            {
+                continue;
+            }
+            let Some(text) = read_system_clipboard_text() else {
+                continue;
+            };
+            if text.is_empty() {
+                continue;
+            }
+            let hash = sha256_hex(text.as_bytes());
+            let changed = if let Ok(mut guard) = self.last_clipboard_hash.lock() {
+                if *guard == hash {
+                    false
+                } else {
+                    *guard = hash.clone();
+                    true
+                }
+            } else {
+                false
+            };
+            if changed {
+                let _ = self.bridge.send_clipboard_text(&hash, &text);
+            }
+        }
+    }
+
     fn handle_incoming_file_drop(&self, temp_local_path: &str) {
         let src = PathBuf::from(temp_local_path);
         if !src.is_file() {
@@ -1527,7 +1633,7 @@ impl HostSessionCoordinator {
             let frame_budget = Duration::from_micros(1_000_000 / u64::from(effective_fps));
             let elapsed = tick_start.elapsed();
             if elapsed < frame_budget {
-                thread::sleep(frame_budget - elapsed);
+                self.wait_capture_budget(frame_budget - elapsed);
             }
         }
     }
@@ -1705,6 +1811,78 @@ impl HostUiController for HostSessionCoordinator {
             .store(target_fps.clamp(20, 60), Ordering::Relaxed);
         self.dynamic_res.store(dynamic_res, Ordering::Relaxed);
         self.sync_diag_state();
+    }
+}
+
+fn read_system_clipboard_text() -> Option<String> {
+    let candidates: &[(&str, &[&str])] = if std::env::var("WAYLAND_DISPLAY")
+        .map(|s| !s.is_empty())
+        .unwrap_or(false)
+    {
+        &[
+            ("wl-paste", &["--no-newline", "--type", "text/plain;charset=utf-8"]),
+            ("xclip", &["-o", "-selection", "clipboard"]),
+            ("xsel", &["--clipboard", "--output"]),
+        ]
+    } else {
+        &[
+            ("xclip", &["-o", "-selection", "clipboard"]),
+            ("xsel", &["--clipboard", "--output"]),
+        ]
+    };
+    for (bin, args) in candidates {
+        if let Ok(out) = Command::new(bin)
+            .args(*args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+        {
+            if out.status.success() {
+                let s = String::from_utf8_lossy(&out.stdout).to_string();
+                if !s.is_empty() {
+                    return Some(s);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn write_system_clipboard_text(text: &str) {
+    let candidates: &[(&str, &[&str])] = if std::env::var("WAYLAND_DISPLAY")
+        .map(|s| !s.is_empty())
+        .unwrap_or(false)
+    {
+        &[
+            ("wl-copy", &[]),
+            ("xclip", &["-i", "-selection", "clipboard"]),
+            ("xsel", &["--clipboard", "--input"]),
+        ]
+    } else {
+        &[
+            ("xclip", &["-i", "-selection", "clipboard"]),
+            ("xsel", &["--clipboard", "--input"]),
+        ]
+    };
+    for (bin, args) in candidates {
+        // Redirect stdout/stderr to null so xclip's background SelectionRequest daemon
+        // does not keep our pipes open when waiting on the child process.
+        if let Ok(mut child) = Command::new(bin)
+            .args(*args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            if let Ok(status) = child.wait() {
+                if status.success() {
+                    return;
+                }
+            }
+        }
     }
 }
 

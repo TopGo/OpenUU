@@ -48,6 +48,8 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
     public Action? OnSecureDesktopBlocked { get; set; }
 
     private readonly object _sync = new();
+    private readonly AutoResetEvent _inputWakeEvent = new(false);
+    private volatile bool _disposed;
     private CancellationTokenSource? _cts;
     private Task? _loopTask;
 
@@ -189,6 +191,13 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
 
     public void RequestKeyframe() => _forceKeyframe = true;
 
+    public void NotifyUserInput()
+    {
+        if (_disposed) return;
+        try { _inputWakeEvent.Set(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public void UpdateWindowLogicalSize(float logicalW, float logicalH, int physicalW = 0, int physicalH = 0)
     {
         lock (_sync)
@@ -293,7 +302,12 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
         }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        _disposed = true;
+        Stop();
+        _inputWakeEvent.Dispose();
+    }
 
     private (int EncW, int EncH, ushort ReportedW, ushort ReportedH) ComputeDimensions(
         float logW,
@@ -524,10 +538,12 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
         ushort reportedH = 0;
 
         byte[] bgraBuf = Array.Empty<byte>();
+        byte[] prevEncodedBgraBuf = Array.Empty<byte>();
         byte[] annexBBuf = new byte[8 * 1024 * 1024]; // 8 MiB max single compressed frame
-        ulong lastHash = 0;
+        bool hasPrevEncodedBgra = false;
         long sentFramesAfterStart = 0;
         bool hasValidBgraForActiveSize = false;
+        WaitHandle[] waitHandles = [ct.WaitHandle, _inputWakeEvent];
         var sw = Stopwatch.StartNew();
         long lastSentTickMs = 0;
         long lastMotionTickMs = 0;
@@ -771,9 +787,11 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                     int neededBgra = activeEncW * activeEncH * 4;
                     if (bgraBuf.Length < neededBgra)
                         bgraBuf = new byte[neededBgra];
+                    if (prevEncodedBgraBuf.Length < neededBgra)
+                        prevEncodedBgraBuf = new byte[neededBgra];
 
                     _forceKeyframe = true;
-                    lastHash = 0;
+                    hasPrevEncodedBgra = false;
                     sentFramesAfterStart = 0;
                     idleRefineRemaining = 0;
                     lastMotionTickMs = frameStartMs;
@@ -783,7 +801,6 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                 if (wantForceIdr)
                     sentFramesAfterStart = 0;
                 int capRc;
-                ulong curHash = 0;
 
                 fixed (byte* pBgra = bgraBuf)
                 {
@@ -795,7 +812,7 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                             activeEncH,
                             pBgra,
                             activeEncW * 4,
-                            out curHash
+                            out _
                         );
                     }
                     else
@@ -806,7 +823,7 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                             activeEncH,
                             pBgra,
                             activeEncW * 4,
-                            out curHash
+                            out _
                         );
                     }
                 }
@@ -839,15 +856,20 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                 {
                     wasCaptureBlocked = false;
                     wantForceIdr = true;
-                    lastHash = 0;
+                    hasPrevEncodedBgra = false;
                 }
 
                 // Emit an initial burst of 14 frames on stream start / keyframe request so hardware H.264/HEVC
                 // decoder DPBs flush immediately on static windows, then run up to 6 post-motion residual
                 // refinement passes (starting 160 ms after motion stops, terminating early once residual < 512 B)
                 // and drop to zero idle re-encodes once converged.
+                // Use an exact full-frame BGRA comparison (rather than the sparse 64x48 native hash) so even a
+                // 1-pixel UI update (button hover/click, caret blink, checkbox) is never dropped as unchanged.
                 int intervalMs = Math.Max(15, 1000 / Math.Max(1, effFps));
-                bool isSameContent = (capRc == 0 || (capRc == 1 && curHash != 0 && curHash == lastHash));
+                int frameBytes = activeEncW * activeEncH * 4;
+                bool isSameContent = capRc == 0 ||
+                    (capRc == 1 && hasPrevEncodedBgra && prevEncodedBgraBuf.Length >= frameBytes &&
+                     bgraBuf.AsSpan(0, frameBytes).SequenceEqual(prevEncodedBgraBuf.AsSpan(0, frameBytes)));
                 bool isInitialWarmup = sentFramesAfterStart < 14;
                 bool refineReady = isSameContent &&
                                    idleRefineRemaining > 0 &&
@@ -893,8 +915,11 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                         {
                             idleRefineRemaining = MaxIdleRefinePasses;
                             lastMotionTickMs = frameStartMs;
-                            if (capRc == 1 && curHash != 0)
-                                lastHash = curHash;
+                            if (capRc == 1)
+                            {
+                                Buffer.BlockCopy(bgraBuf, 0, prevEncodedBgraBuf, 0, frameBytes);
+                                hasPrevEncodedBgra = true;
+                            }
                         }
                         else
                         {
@@ -925,7 +950,7 @@ public sealed unsafe class ScreenCaptureEngine : IDisposable
                 int sleepMs = intervalMs - elapsedMs;
                 if (sleepMs > 1)
                 {
-                    ct.WaitHandle.WaitOne(sleepMs);
+                    WaitHandle.WaitAny(waitHandles, sleepMs);
                 }
             }
         }

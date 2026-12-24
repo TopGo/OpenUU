@@ -1270,6 +1270,7 @@ public sealed class AppState : ObservableBase, IDisposable
         };
         InputInjector.OnCursorKindChanged = kind => HostBridge.SendCursorUpdate(kind);
         InputInjector.OnNormalWindowInteracted = wid => CaptureManager.NotifyWindowInteracted(wid);
+        InputInjector.OnUserInputActivity = wid => CaptureManager.NotifyUserInput(wid);
 
         ClipboardSync.IsEnabled = _clipboardSyncEnabled;
         ClipboardSync.OnSendText = (hash, text) =>

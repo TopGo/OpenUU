@@ -4,6 +4,38 @@ This file tracks key updates for each OpenUU release and stays in sync with GitH
 
 本文件记录 OpenUU 各版本的核心更新内容，并与 GitHub Releases 发布说明保持同步。自 `v0.7.15` 起，所有发布说明均同步提供**英文**与**简体中文**版本。
 
+## [v0.13.0-exp.7] - 2026-12-24 (Beta Pre-release)
+
+### English
+
+**Fixed stale frames on small UI changes and improved input-to-display responsiveness across Windows, Linux, and macOS Hosts (#98), plus Linux Host bidirectional clipboard sync.**
+
+#### 1. Exact Frame Change Detection & Input-Triggered Capture Wakeup (#98)
+- **Windows (`ScreenCaptureEngine`, `InputInjector`, `MultiWindowCaptureManager`).** Replaced the sparse `64×48` pixel-hash check with an exact full-frame BGRA comparison (`Span<byte>.SequenceEqual`) so even a 1-pixel UI change (button hover/click, caret blink, checkbox) is never dropped as unchanged while truly static frames still send 0 bytes. Added `NotifyUserInput()` wakeup (`AutoResetEvent` + `WaitHandle.WaitAny`) on mouse, scroll, keyboard, and text input so the capture loop wakes immediately without waiting out the frame interval.
+- **Linux (`BgraVideoEncoder`, `HostSessionCoordinator`).** Replaced the ~2048-sample `fast_sample_hash` with an exact full-frame BGRx comparison (`bgrx_frames_equal`, ignoring the X/alpha padding byte) with unit tests, and switched capture loop pacing to `Condvar::wait_timeout` woken immediately on remote input events.
+- **macOS (`ScreenCaptureEngine`, `InputInjector`, `MultiWindowCaptureManager`).** Wired `onWindowUserInput` to a debounced 90 ms on-demand probe (`SCScreenshotManager.captureSampleBuffer`) that cancels automatically whenever ScreenCaptureKit delivers a fresh frame and compares full pixel planes (`pixelBuffersEqual`) before encoding, catching subtle WindowServer-missed UI updates with 0 extra bandwidth when unchanged.
+
+#### 2. Linux Host Bidirectional Clipboard Sync
+- Added `clipboard_poll_loop` and `apply_remote_clipboard_text` in `openuu-linux` so Linux Hosts synchronize clipboard text bidirectionally with connected clients.
+
+#### 3. Includes All `v0.13.0-exp.6` Updates
+- Cross-platform voice input / dictation delivery fixes across macOS, Windows, iOS, Android, and HarmonyOS, Android external pointer cursor mapping, and Direct/P2P Unlimited Quality (`quality_mode = 99`) improvements.
+
+### 简体中文
+
+**修复 Windows、Linux、macOS 被控端在画面局部微小变化时停在旧帧的问题，并实现输入事件即时唤醒采集（#98），同时新增 Linux 被控端双向剪贴板同步。**
+
+#### 1. 精确帧变化检测与输入即时唤醒（#98）
+- **Windows（`ScreenCaptureEngine` / `InputInjector` / `MultiWindowCaptureManager`）。** 用全帧 BGRA 精确对比（`Span<byte>.SequenceEqual`）替代原先的 `64×48` 稀疏抽样哈希，彻底解决按钮高亮、输入光标、复选框等小区域变化被误判为无变化而停帧的问题，同时完全静止画面仍保持 0 流量；鼠标/滚轮/键盘/文本输入后通过 `AutoResetEvent` 立即唤醒采集循环，不再等待帧间隔休眠结束。
+- **Linux（`BgraVideoEncoder` / `HostSessionCoordinator`）。** 用全帧 BGRx 精确比较（`bgrx_frames_equal`，自动屏蔽 X/Alpha 填充字节）替代原先约 2048 采样点的 `fast_sample_hash` 并补充单元测试；采集循环改用 `Condvar::wait_timeout`，收到远端输入后立即唤醒。
+- **macOS（`ScreenCaptureEngine` / `InputInjector` / `MultiWindowCaptureManager`）。** 接入 `onWindowUserInput` 与 90 ms 防抖按需探测（`SCScreenshotManager.captureSampleBuffer`）：若 ScreenCaptureKit 正常推送新帧则自动取消；若 WindowServer 漏报局部更新，则在逐行精确像素比对（`pixelBuffersEqual`）确认画面确有变化时立即编码发送，无变化时不产生任何额外流量。
+
+#### 2. Linux 被控端双向剪贴板同步
+- 在 `openuu-linux` 中新增 `clipboard_poll_loop` 与 `apply_remote_clipboard_text`，支持 Linux 被控端与控制端之间的双向文本剪贴板同步。
+
+#### 3. 包含 `v0.13.0-exp.6` 全部更新
+- 全平台（macOS、Windows、iOS、Android、鸿蒙）语音输入 / 听写修复、Android 外接指针光标形状映射，以及直连 / P2P 无限制画质（`quality_mode = 99`）流畅度优化。
+
 ## [v0.13.0-exp.6] - 2026-12-22 (Beta Pre-release)
 
 ### English

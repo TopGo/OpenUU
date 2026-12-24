@@ -700,6 +700,20 @@ final class MultiWindowCaptureManager {
         }
     }
 
+    func notifyUserInput(windowID: UInt32) {
+        if windowID != 0, let engine = engines[windowID] {
+            engine.notifyUserInput()
+            return
+        }
+        if isSharingFullDesktop, let engine = engines[Self.fullDesktopWindowID] {
+            engine.notifyUserInput()
+            return
+        }
+        for engine in engines.values {
+            engine.notifyUserInput()
+        }
+    }
+
     func notifyWindowResized(windowID: UInt32) {
         engines[windowID]?.checkWindowSizeNow()
     }

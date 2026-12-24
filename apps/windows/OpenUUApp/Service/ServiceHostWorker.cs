@@ -251,6 +251,7 @@ public sealed class ServiceHostWorker : IDisposable
         };
         _inputInjector.OnCursorKindChanged = kind => _hostBridge.SendCursorUpdate(kind);
         _inputInjector.OnNormalWindowInteracted = wid => _captureManager.NotifyWindowInteracted(wid);
+        _inputInjector.OnUserInputActivity = wid => _captureManager.NotifyUserInput(wid);
         _inputInjector.OnRequestSas = TriggerSoftwareSas;
 
         _clipboardSync.UiDispatcher = _dispatcher;

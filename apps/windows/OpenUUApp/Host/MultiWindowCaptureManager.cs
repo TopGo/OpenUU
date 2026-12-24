@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Windows.Threading;
 
@@ -31,7 +32,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
     private readonly HashSet<uint> _sharedPids = new();
     private readonly Dictionary<string, uint> _primaryWindowByApp = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, SuppressedWindowState> _suppressedWindows = new();
-    private readonly Dictionary<uint, ScreenCaptureEngine> _engines = new();
+    private readonly ConcurrentDictionary<uint, ScreenCaptureEngine> _engines = new();
     private uint? _mobileActiveWindowId;
     private readonly Dictionary<uint, string> _windowIconCache = new();
     private List<ShareableWindowItem> _lastTrackedWindows = new();
@@ -200,6 +201,22 @@ public sealed class MultiWindowCaptureManager : IDisposable
             eng.HandleCongestion();
     }
 
+    public void NotifyUserInput(uint windowId = 0)
+    {
+        if (windowId != 0 && _engines.TryGetValue(windowId, out var target))
+        {
+            target.NotifyUserInput();
+            return;
+        }
+        if (_isSharingFullDesktop && _engines.TryGetValue(FullDesktopWindowId, out var desktopEng))
+        {
+            desktopEng.NotifyUserInput();
+            return;
+        }
+        foreach (var eng in _engines.Values)
+            eng.NotifyUserInput();
+    }
+
     public void AddSharedApp(string appId)
     {
         if (string.IsNullOrWhiteSpace(appId)) return;
@@ -290,7 +307,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
 
     private void StartFullDesktopSharing()
     {
-        if (_engines.Remove(FullDesktopWindowId, out var old))
+        if (_engines.TryRemove(FullDesktopWindowId, out var old))
             old.Dispose();
 
         var eng = new ScreenCaptureEngine
@@ -326,7 +343,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
         if (windowId == FullDesktopWindowId)
         {
             _isSharingFullDesktop = false;
-            if (_engines.Remove(FullDesktopWindowId, out var dEng))
+            if (_engines.TryRemove(FullDesktopWindowId, out var dEng))
                 dEng.Dispose();
             PublishTopology(_lastTrackedWindows, force: true);
             OnStatus?.Invoke(L10n.T("host.cap_stop_desktop"));
@@ -350,7 +367,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
             };
         }
 
-        if (_engines.Remove(windowId, out var eng))
+        if (_engines.TryRemove(windowId, out var eng))
             eng.Dispose();
         _windowIconCache.Remove(windowId);
 
@@ -377,7 +394,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
 
             foreach (var w in _lastTrackedWindows.Where(w => w.AppId.Equals(appId, StringComparison.OrdinalIgnoreCase)))
             {
-                if (_engines.Remove(w.WindowId, out var subEng))
+                if (_engines.TryRemove(w.WindowId, out var subEng))
                     subEng.Dispose();
                 _windowIconCache.Remove(w.WindowId);
                 _sharedPids.Remove(w.Pid);
@@ -571,7 +588,7 @@ public sealed class MultiWindowCaptureManager : IDisposable
 
         foreach (var closedId in trackedIds.Where(id => !currentIds.Contains(id)))
         {
-            if (_engines.Remove(closedId, out var eng))
+            if (_engines.TryRemove(closedId, out var eng))
                 eng.Dispose();
             _windowIconCache.Remove(closedId);
         }

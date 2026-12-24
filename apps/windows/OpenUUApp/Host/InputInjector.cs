@@ -39,6 +39,7 @@ public sealed class InputInjector : IDisposable
     public Action<string>? OnDebugLog { get; set; }
     public Action<string>? OnCursorKindChanged { get; set; }
     public Action<uint>? OnNormalWindowInteracted { get; set; }
+    public Action<uint>? OnUserInputActivity { get; set; }
     public Action<uint>? OnBeforeCloseWindow { get; set; }
     public Action? OnRequestSas { get; set; }
 
@@ -121,7 +122,12 @@ public sealed class InputInjector : IDisposable
     public void HandleControlEvent(ControlEventMessage msg)
     {
         if (_disposed) return;
-        _queue.TryAdd(() => ProcessControlEvent(msg));
+        _queue.TryAdd(() =>
+        {
+            ProcessControlEvent(msg);
+            if (msg.Type is "mouse" or "scroll" or "key" or "text_commit")
+                OnUserInputActivity?.Invoke(msg.WindowId ?? 0);
+        });
     }
 
     public void PasteDroppedFiles(uint windowId, IReadOnlyList<string> filePaths)

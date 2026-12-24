@@ -590,7 +590,7 @@ pub struct BgraVideoEncoder {
     actual_codec: u8,
     encoder_name: &'static str,
     start_instant: Instant,
-    last_hash: u64,
+    last_frame: Vec<u8>,
     frames_pushed: u64,
     last_motion_at: Instant,
     last_push_at: Instant,
@@ -735,7 +735,7 @@ impl BgraVideoEncoder {
                 actual_codec,
                 encoder_name: cand.name,
                 start_instant: now,
-                last_hash: 0,
+                last_frame: Vec::new(),
                 frames_pushed: 0,
                 last_motion_at: now,
                 last_push_at: now,
@@ -786,11 +786,11 @@ impl BgraVideoEncoder {
     /// (plus a <1 kbps P-skip keepalive every 450 ms so hardware/software decoders never stall on static screens).
     pub fn push_bgrx_frame(&mut self, bgrx: &[u8], force_push: bool) -> Result<bool, String> {
         let now = Instant::now();
-        let hash = fast_sample_hash(bgrx);
+        let is_same = self.frames_pushed > 0 && bgrx_frames_equal(&self.last_frame, bgrx);
         if force_push {
             self.burst_remaining = self.burst_remaining.max(KEYFRAME_FOLLOWUP_BURST_FRAMES);
         }
-        if !force_push && self.burst_remaining == 0 && self.frames_pushed > 3 && hash == self.last_hash {
+        if !force_push && self.burst_remaining == 0 && self.frames_pushed > 3 && is_same {
             let since_push = now.saturating_duration_since(self.last_push_at);
             let last_bytes = self.last_encoded_bytes.load(Ordering::Relaxed);
             let keepalive_due = since_push >= IDLE_KEEPALIVE_INTERVAL;
@@ -805,8 +805,9 @@ impl BgraVideoEncoder {
             {
                 return Ok(false);
             }
-        } else if hash != self.last_hash || self.frames_pushed == 0 {
-            self.last_hash = hash;
+        } else if !is_same || self.frames_pushed == 0 {
+            self.last_frame.resize(bgrx.len(), 0);
+            self.last_frame.copy_from_slice(bgrx);
             self.last_motion_at = now;
             self.refine_remaining = MAX_IDLE_REFINE_PASSES;
             self.last_encoded_bytes.store(usize::MAX, Ordering::Relaxed);
@@ -1055,31 +1056,61 @@ impl Drop for PipeWireVideoEncoder {
     }
 }
 
-/// Fast strided FNV-1a sample hash across the frame buffer (~2048 samples) to detect unchanged
-/// windows in < 20 microseconds without hashing every single pixel on 4K frames.
-fn fast_sample_hash(buf: &[u8]) -> u64 {
-    if buf.is_empty() {
-        return 0;
+/// Exact full-frame BGRx equality check ignoring the X/alpha padding byte (byte 3 of each pixel).
+/// Compares 2 pixels (`u64`) per iteration so even a 1-pixel UI update (button hover/click,
+/// caret blink, checkbox) is never dropped as unchanged.
+fn bgrx_frames_equal(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
     }
-    let mut h: u64 = 0xcbf29ce484222325;
-    let step = (buf.len() / 2048).max(4) & !3;
-    let mut idx = 0usize;
-    while idx + 3 < buf.len() {
-        // Ignore byte 3 (X/Alpha padding byte in BGRx)
-        h ^= buf[idx] as u64;
-        h = h.wrapping_mul(0x100000001b3);
-        h ^= buf[idx + 1] as u64;
-        h = h.wrapping_mul(0x100000001b3);
-        h ^= buf[idx + 2] as u64;
-        h = h.wrapping_mul(0x100000001b3);
-        idx += step;
+    const MASK_2PX: u64 = 0x00FF_FFFF_00FF_FFFF;
+    let mut a_chunks = a.chunks_exact(8);
+    let mut b_chunks = b.chunks_exact(8);
+    for (ac, bc) in a_chunks.by_ref().zip(b_chunks.by_ref()) {
+        let av = u64::from_le_bytes(ac.try_into().unwrap()) & MASK_2PX;
+        let bv = u64::from_le_bytes(bc.try_into().unwrap()) & MASK_2PX;
+        if av != bv {
+            return false;
+        }
     }
-    h
+    let a_rem = a_chunks.remainder();
+    let b_rem = b_chunks.remainder();
+    let mut i = 0;
+    while i + 3 < a_rem.len() {
+        if a_rem[i] != b_rem[i] || a_rem[i + 1] != b_rem[i + 1] || a_rem[i + 2] != b_rem[i + 2] {
+            return false;
+        }
+        i += 4;
+    }
+    a_rem[i..] == b_rem[i..]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bgrx_frames_equal_detects_single_pixel_change_and_ignores_alpha() {
+        let a = vec![0x20u8; 64 * 32 * 4];
+        let mut b = a.clone();
+        // Differing X/alpha padding bytes alone must still compare equal.
+        b[3] = 0xFF;
+        b[127] = 0x00;
+        assert!(bgrx_frames_equal(&a, &b));
+
+        // Flip a single RGB byte at an odd pixel offset that a sparse strided hash would skip.
+        let px_off = (17 * 64 + 29) * 4;
+        b[px_off + 1] ^= 0x01;
+        assert!(!bgrx_frames_equal(&a, &b));
+
+        // Tail pixel (odd pixel count, testing remainder path).
+        let tail_a = vec![10u8; 12];
+        let mut tail_b = tail_a.clone();
+        tail_b[11] = 0xFF;
+        assert!(bgrx_frames_equal(&tail_a, &tail_b));
+        tail_b[8] = 11;
+        assert!(!bgrx_frames_equal(&tail_a, &tail_b));
+    }
 
     #[test]
     fn locked_original_keeps_dimensions_as_budget_and_path_change() {
