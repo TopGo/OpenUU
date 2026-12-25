@@ -5,8 +5,8 @@ use quinn::Endpoint;
 use serde::Deserialize;
 use std::{io, net::{IpAddr, SocketAddr}};
 
-#[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos", test))]
-#[cfg_attr(not(any(target_os = "ios", target_os = "android", target_env = "ohos")), allow(dead_code))]
+#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 pub(crate) mod mobile;
 
 #[cfg(any(target_os = "macos", windows))]
@@ -210,7 +210,7 @@ impl Network {
             } else {
                 &tp.endpoint_id
             };
-            #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+            #[cfg(any(target_os = "ios", target_os = "android"))]
             self.discover(endpoint, &tp.device_name).await?;
             match self.match_ip(&tp.device_id, endpoint, &tp.device_name) {
                 Ok(ip) => {
@@ -286,7 +286,7 @@ impl Network {
                 return Err(MISMATCH);
             }
         }
-        #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         self.discover(&t.endpoint_id, &t.device_name).await?;
         let ip = self.match_ip(&t.device_id, &t.endpoint_id, &t.device_name)?;
         Ok(CodeTarget {
@@ -440,7 +440,7 @@ impl Network {
             .local
             .filter(|ip| crate::wan::tail_ip(*ip))
             .ok_or_else(unavailable)?;
-        #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         if mobile::tunnel_source(ip) != Some(local) {
             return Err(unavailable());
         }
@@ -533,7 +533,7 @@ impl Network {
                 .unique(|p| p.device == tp.device_id)
                 .map(|ip| SocketAddr::new(ip, default_port))
                 .or_else(|| self.candidate(&OpenUUTicket::decode(&tp.last_ticket).ok()?))?;
-            #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+            #[cfg(any(target_os = "ios", target_os = "android"))]
             let addr = {
                 let ip = self.match_ip(&tp.device_id, &tp.endpoint_id, &tp.device_name).ok()?;
                 let port = OpenUUTicket::decode(&tp.last_ticket).ok()

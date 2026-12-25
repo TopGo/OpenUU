@@ -156,25 +156,12 @@ replace_in("apps/ios/generate_xcodeproj.py", [
     (r'(MARKETING_VERSION\s*=\s*)[0-9]+\.[0-9]+\.[0-9]+(;)', rf'\g<1>{ver}\2'),
 ])
 
-# 5b. HarmonyOS NEXT AppScope/app.json5
-replace_in("apps/ohos/AppScope/app.json5", [
-    (r'("versionCode"\s*:\s*)[0-9]+', rf'\g<1>{build}'),
-    (r'("versionName"\s*:\s*")[0-9]+\.[0-9]+\.[0-9]+(")', rf'\g<1>{ver}\2'),
-])
-
 # 6. Cloudflare Worker Landing Page fallback version & download links (Stable releases only)
 if not pre_tag:
     replace_in("deploy/cloudflare-worker/public/index.html", [
         (r'(<b data-ver>)v[0-9]+\.[0-9]+\.[0-9]+(</b>)', rf'\g<1>v{ver}\2'),
         (r'(<span data-ver>)v[0-9]+\.[0-9]+\.[0-9]+(</span>)', rf'\g<1>v{ver}\2'),
         (r'releases/download/v[0-9]+\.[0-9]+\.[0-9]+/OpenUU-v[0-9]+\.[0-9]+\.[0-9]+-', f'releases/download/v{ver}/OpenUU-v{ver}-'),
-        (r'/v1/r2/v[0-9]+\.[0-9]+\.[0-9]+/OpenUU-v[0-9]+\.[0-9]+\.[0-9]+-HarmonyOS-', f'/v1/r2/v{ver}/OpenUU-v{ver}-HarmonyOS-'),
-        (r'download="OpenUU-v[0-9]+\.[0-9]+\.[0-9]+-HarmonyOS-', f'download="OpenUU-v{ver}-HarmonyOS-'),
-        (r'(<code>)v[0-9]+\.[0-9]+\.[0-9]+( · arm64 · [0-9]+ MB</code>)', rf'\g<1>v{ver}\2'),
-    ])
-    replace_in("deploy/cloudflare-worker/public/i18n.js", [
-        (r'v[0-9]+\.[0-9]+\.[0-9]+/OpenUU-v[0-9]+\.[0-9]+\.[0-9]+-HarmonyOS-', f'v{ver}/OpenUU-v{ver}-HarmonyOS-'),
-        (r'OpenUU-v[0-9]+\.[0-9]+\.[0-9]+-HarmonyOS-', f'OpenUU-v{ver}-HarmonyOS-'),
     ])
     replace_in("deploy/cloudflare-worker/public/app.js", [
         (r'Fallback to v[0-9]+\.[0-9]+\.[0-9]+ built-in URLs', f'Fallback to v{ver} built-in URLs'),

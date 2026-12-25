@@ -99,8 +99,8 @@ int32_t openuu_connect_client(
     void *user_ctx
 );
 
-// Mobile / HarmonyOS system Tailscale routing: 0 off, 1 automatic, 2 Tailscale only.
-#if defined(__ANDROID__) || defined(__OHOS__) || defined(__linux__) || defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) || defined(__ENVIRONMENT_IPHONE_SIMULATOR_VERSION_MIN_REQUIRED__)
+// Mobile system Tailscale routing: 0 off, 1 automatic, 2 Tailscale only.
+#if defined(__ANDROID__) || defined(__linux__) || defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) || defined(__ENVIRONMENT_IPHONE_SIMULATOR_VERSION_MIN_REQUIRED__)
 int32_t openuu_set_mobile_tailscale(uint8_t mode);
 #endif
 /// Smart 5-layer cascading connect: accepts a 9-digit device code ("839 201 475"), a `openuu://` ticket,

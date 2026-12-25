@@ -706,7 +706,7 @@ pub fn cancel_file_transfer(transfer_id: &str) {
 /// A live multiplexed QUIC session (used symmetrically by both Host and Client over LAN Quinn or WAN Iroh),
 /// with optional transparent WebRTC P2P data-plane upgrade (`str0m`) for browser clients.
 pub struct PeerSession {
-    #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     system_tail: bool,
     pub(crate) switching_capture: std::sync::atomic::AtomicBool,
     backend: SessionBackend,
@@ -741,7 +741,7 @@ impl PeerSession {
             }
         }
         let link = self.backend.link_telemetry();
-        #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         if self.system_tail {
             return LinkTelemetry {
                 mode: LinkMode::WanRelay, // Conservative media budget while the VPN owns path selection.
@@ -2989,7 +2989,7 @@ fn spawn_session_loops(
     });
 
     let session = Arc::new(PeerSession {
-        #[cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         system_tail: matches!(&backend, SessionBackend::Quinn(conn)
             if crate::tailscale::mobile::enabled()
                 && crate::tailscale::mobile::tunnel_source(conn.remote_address().ip()).is_some()),

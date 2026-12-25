@@ -1,15 +1,6 @@
 (() => {
   const t = (key, vars) => (window.OpenUUI18n ? window.OpenUUI18n.t(key, vars) : key);
   const getSelfHostPrompt = () => t("self_host_prompt");
-  // The prompt template pins the version/size it was written for; swap in the
-  // live release so a new tag never needs a copy edit here.
-  const hapInfo = { ver: null, mb: null };
-  const getHmSignPrompt = () => {
-    let txt = t("hm_sign_prompt");
-    if (hapInfo.ver) txt = txt.replace(/v\d+\.\d+\.\d+/g, hapInfo.ver);
-    if (hapInfo.mb) txt = txt.replace(/\d+(?=\s?MB\b)/g, String(hapInfo.mb));
-    return txt;
-  };
 
   const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
   // Must match the ≤640px breakpoint in styles.css that swaps the live demo for a static image.
@@ -643,7 +634,7 @@
       const target = document.querySelector(`a[data-dl-link="${dlRole}"]`);
       if (target) {
         heroBtn.href = target.href;
-        // Store listings (App Store, AppGallery) open in a new tab; direct downloads stay in place.
+        // Store listings (App Store) open in a new tab; direct downloads stay in place.
         if (target.target === "_blank") {
           heroBtn.target = "_blank";
           heroBtn.rel = target.rel || "noopener noreferrer";
@@ -660,9 +651,7 @@
 
     const heroMoreLink = document.getElementById("hero-more-link");
     if (heroMoreLink) {
-      heroMoreLink.setAttribute("href", detectedOS === "harmonyos" ? "#harmonyos" : "#download");
       if (detectedOS === "web") heroMoreLink.textContent = t("hero.more.web");
-      else if (detectedOS === "harmonyos") heroMoreLink.textContent = t("hero.more.harmonyos");
       else if (detectedOS === "macos" || detectedOS === "windows" || detectedOS === "linux")
         heroMoreLink.textContent = t("hero.more.desktop");
       else heroMoreLink.textContent = t("hero.more.mobile");
@@ -679,28 +668,18 @@
     const isIOS =
       /iPad|iPhone|iPod/i.test(ua) ||
       (platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    // HarmonyOS NEXT (PC / tablet / phone) reports "OpenHarmony" and "ArkWeb" and has
-    // no Android layer. Older Android-based HarmonyOS 2–4 also says "HarmonyOS" but
-    // includes "Android" and cannot install NEXT apps, so it keeps the .apk.
-    const isAndroidUA = /Android/i.test(ua);
-    const isHarmonyOS =
-      /OpenHarmony|ArkWeb/i.test(ua) ||
-      /HarmonyOS|OpenHarmony/i.test(platform) ||
-      (/HarmonyOS/i.test(ua) && !isAndroidUA);
-    const isAndroid = isAndroidUA && !isHarmonyOS;
+    const isAndroid = /Android/i.test(ua);
     const isChromeOS = /CrOS/i.test(ua) || /Chrome OS/i.test(platform);
     const isWindows = /Win/i.test(platform) || /Windows NT/i.test(ua);
     const isMac = /Mac/i.test(platform) || /Macintosh|Mac OS X/i.test(ua);
+    // Go by the UA string only: navigator.platform can also say "Linux" on mobile
+    // systems that cannot install a .deb, and those belong on the Web client.
     const isLinux =
-      !isHarmonyOS &&
-      !isAndroid &&
-      !isChromeOS &&
-      (/Linux|X11/i.test(platform) || /Linux|X11|Ubuntu|Debian|Fedora|Mint/i.test(ua));
+      !isAndroid && !isChromeOS && /Linux|X11|Ubuntu|Debian|Fedora|Mint/i.test(ua);
     isArmLinux = isLinux && /\b(aarch64|arm64)\b/i.test(`${ua} ${platform}`);
 
     // ChromeOS and anything unrecognised get the zero-install Web client.
-    if (isHarmonyOS) detectedOS = "harmonyos";
-    else if (isAndroid) detectedOS = "android";
+    if (isAndroid) detectedOS = "android";
     else if (isIOS) detectedOS = "ios";
     else if (isChromeOS) detectedOS = "web";
     else if (isWindows) detectedOS = "windows";
@@ -1109,27 +1088,6 @@
     });
   }
 
-  function syncHapInfo(tag, asset) {
-    // Without a .hap in this release, keep the built-in version so the prompt's
-    // download URL still points at a file that exists.
-    if (!asset) return;
-    const assetVer = /v\d+\.\d+\.\d+/.exec(asset.name || "");
-    const ver = assetVer ? assetVer[0] : /^v\d+\.\d+\.\d+$/.test(tag || "") ? tag : null;
-    if (ver) hapInfo.ver = ver;
-    const size = Number(asset && asset.size);
-    if (Number.isFinite(size) && size > 0) hapInfo.mb = Math.max(1, Math.round(size / 1048576));
-
-    const code = document.querySelector("#hm-hap-meta code");
-    if (code) {
-      const parts = code.textContent.split(" · ");
-      if (hapInfo.ver) parts[0] = hapInfo.ver;
-      if (asset && /x86_64|amd64/i.test(asset.name)) parts[1] = "x86_64";
-      if (hapInfo.mb && parts.length >= 3) parts[2] = `${hapInfo.mb} MB`;
-      code.textContent = parts.join(" · ");
-    }
-    renderHmPrompt();
-  }
-
   async function syncDownloads() {
     const rel =
       (await fetchJson("/v1/latest-release")) ||
@@ -1165,8 +1123,6 @@
       // `ios` is the App Store listing; only the sideload .ipa follows the mirrors.
       "ios-ipa": assets.find((a) => /\.ipa$/i.test(a.name)),
       "web-zip": assets.find((a) => /web-client.*\.zip$/i.test(a.name)),
-      "harmonyos-hap":
-        assets.find((a) => /harmonyos.*\.hap$/i.test(a.name)) || assets.find((a) => /\.hap$/i.test(a.name)),
     };
     // Only offer the binary for this release and CPU, never a notices file or an older plugin.
     for (const [key, suffix] of [
@@ -1180,7 +1136,6 @@
       if (link) link.hidden = !pickMirrorUrl(asset);
     }
     applyDownloadLinks(map, null);
-    syncHapInfo(rel.tag_name, map["harmonyos-hap"]);
 
     if (map.windows) {
       winFallbackVer = null;
@@ -1215,219 +1170,16 @@
       { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
     );
     els.forEach((el) => io.observe(el));
-    // Anchor jumps (e.g. #harmonyos) must never land on a still-hidden block.
+    // Anchor jumps (e.g. #openuu-nano) must never land on a still-hidden block.
     window.addEventListener("hashchange", () => els.forEach((el) => el.classList.add("is-in")));
   }
 
-  // 7. HarmonyOS self-sign prompt preview. The plain-text prompt stays the
-  //    source of truth (it is what gets copied); this only renders a readable view.
-  const HM_STEP_RE = /^(?:第\s*(\d+)\s*步|Step\s+(\d+)|(\d+)[.)、])\s*[:：]?\s*(.*)$/i;
-  const HM_CODE_RE = new RegExp(
-    [
-      String.raw`https?:\/\/[^\s（）()<>，。；、]*[^\s（）()<>，。；、.,;:]`,
-      String.raw`hdc (?:list targets|shell bm get (?:-u|--udid)|shell aa start -a <[^>]+> -b <[^>]+>|tconn <[^>]+>(?::<[^>]+>)?|install -r [\w.-]+|uninstall <[^>]+>)`,
-      String.raw`bm get --udid`,
-      String.raw`com\.<[^>]+>\.openuu`,
-      String.raw`\/?(?:[\w.-]+\/)+[\w.-]*`,
-      String.raw`(?:[\w-]+(?:\.[\w-]+)*)?\.(?:hap|jar|json5?|info|p12|csr|cer|p7b|so)\b`,
-      String.raw`\b(?!e\.g\b|i\.e\b)[a-z]\w*(?:\.[A-Za-z_]\w*)+`,
-      String.raw`\b(?:hdc|java|curl|keyAlias|bundleName|zipfile|STORED|PATH)\b`,
-    ].join("|"),
-    "g"
-  );
-
-  function hmEl(tag, cls, text) {
-    const el = document.createElement(tag);
-    if (cls) el.className = cls;
-    if (text != null) el.textContent = text;
-    return el;
-  }
-
-  function hmInline(parent, text) {
-    let last = 0;
-    for (const m of text.matchAll(HM_CODE_RE)) {
-      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
-      const isUrl = /^https?:/.test(m[0]);
-      parent.appendChild(hmEl("code", isUrl ? "hm-chip hm-chip-url" : "hm-chip", m[0]));
-      last = m.index + m[0].length;
-    }
-    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
-  }
-
-  function renderHmDoc(root, text) {
-    root.textContent = "";
-    let steps = null;
-    let body = root;
-    let list = null;
-    let sub = null;
-    const anchor = () => (list && list.lastElementChild) || body;
-
-    text.split("\n").forEach((raw) => {
-      const line = raw.replace(/\s+$/, "");
-      let m;
-      if (!line) {
-        list = null;
-        sub = null;
-      } else if ((m = HM_STEP_RE.exec(line))) {
-        if (!steps) steps = root.appendChild(hmEl("ol", "hm-doc-steps"));
-        const li = steps.appendChild(hmEl("li", "hm-doc-step"));
-        li.appendChild(hmEl("span", "hm-doc-num", m[1] || m[2] || m[3])).setAttribute("aria-hidden", "true");
-        body = li.appendChild(hmEl("div", "hm-doc-step-main"));
-        hmInline(body.appendChild(hmEl("p", "hm-doc-step-title")), m[4]);
-        list = null;
-        sub = null;
-      } else if ((m = /^\s+([a-z])\)\s+(.*)$/.exec(line))) {
-        if (!sub) sub = anchor().appendChild(hmEl("ol", "hm-doc-sub"));
-        const li = sub.appendChild(hmEl("li"));
-        li.dataset.mark = m[1];
-        hmInline(li, m[2]);
-      } else if ((m = /^\s{2,}(\S.*)$/.exec(line))) {
-        anchor().appendChild(hmEl("pre", "hm-doc-cmd")).appendChild(hmEl("code", null, m[1]));
-      } else if ((m = /^-\s+(.*)$/.exec(line))) {
-        if (!list) list = body.appendChild(hmEl("ul", "hm-doc-list"));
-        sub = null;
-        hmInline(list.appendChild(hmEl("li")), m[1]);
-      } else if (/[:：]$/.test(line) && line.length <= 48) {
-        // A section label ends the step run, so trailing notes don't nest under the last step.
-        steps = null;
-        body = root;
-        list = null;
-        sub = null;
-        root.appendChild(hmEl("h3", "hm-doc-label", line.replace(/\s*[:：]$/, "")));
-      } else {
-        hmInline(body.appendChild(hmEl("p", body === root ? "hm-doc-lead" : "hm-doc-p")), line);
-      }
-    });
-  }
-
-  const hmModal = { view: "rich", opener: null, hideTimer: 0 };
-
-  function renderHmPrompt() {
-    const txt = getHmSignPrompt();
-    const doc = document.getElementById("hm-prompt-doc");
-    const raw = document.getElementById("hm-prompt-box");
-    const stats = document.getElementById("hm-modal-stats");
-    if (doc) renderHmDoc(doc, txt);
-    if (raw) raw.textContent = txt;
-    if (stats) {
-      const lang = document.documentElement.lang || undefined;
-      stats.textContent = t("hm.modal_stats", {
-        lines: txt.split("\n").length.toLocaleString(lang),
-        chars: txt.length.toLocaleString(lang),
-      });
-    }
-  }
-
-  function setHmView(view) {
-    hmModal.view = view;
-    const doc = document.getElementById("hm-prompt-doc");
-    const raw = document.getElementById("hm-prompt-box");
-    if (doc) doc.hidden = view !== "rich";
-    if (raw) raw.hidden = view !== "raw";
-    document.querySelectorAll("[data-hm-view]").forEach((btn) => {
-      const on = btn.getAttribute("data-hm-view") === view;
-      btn.classList.toggle("is-active", on);
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-  }
-
-  function hmFocusables(root) {
-    return Array.from(
-      root.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
-    ).filter((el) => !el.closest("[hidden]") && el.getClientRects().length);
-  }
-
-  function onHmModalKey(e) {
-    const modal = document.getElementById("hm-prompt-modal");
-    if (!modal || modal.hidden) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      closeHmModal();
-      return;
-    }
-    if (e.key !== "Tab") return;
-    const dialog = modal.querySelector(".hm-modal-dialog");
-    const items = hmFocusables(dialog);
-    if (!items.length) return;
-    const first = items[0];
-    const lastItem = items[items.length - 1];
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
-      e.preventDefault();
-      lastItem.focus();
-    } else if (!e.shiftKey && document.activeElement === lastItem) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
-
-  function openHmModal(opener) {
-    const modal = document.getElementById("hm-prompt-modal");
-    if (!modal || !modal.hidden) return;
-    clearTimeout(hmModal.hideTimer);
-    hmModal.opener = opener || document.activeElement;
-    renderHmPrompt();
-    setHmView(hmModal.view);
-
-    const gutter = window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.overflow = "hidden";
-    if (gutter > 0) document.body.style.paddingRight = `${gutter}px`;
-
-    modal.hidden = false;
-    void modal.offsetWidth;
-    modal.classList.add("is-open");
-    const bodyEl = document.getElementById("hm-modal-body");
-    if (bodyEl) bodyEl.scrollTop = 0;
-    const dialog = modal.querySelector(".hm-modal-dialog");
-    if (dialog) dialog.focus({ preventScroll: true });
-    document.addEventListener("keydown", onHmModalKey);
-  }
-
-  function closeHmModal() {
-    const modal = document.getElementById("hm-prompt-modal");
-    if (!modal || modal.hidden) return;
-    modal.classList.remove("is-open");
-    document.removeEventListener("keydown", onHmModalKey);
-    const finish = () => {
-      modal.hidden = true;
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
-    };
-    clearTimeout(hmModal.hideTimer);
-    if (reducedMotionMq.matches) finish();
-    else hmModal.hideTimer = setTimeout(finish, 190);
-    if (hmModal.opener && typeof hmModal.opener.focus === "function") {
-      hmModal.opener.focus({ preventScroll: true });
-    }
-    hmModal.opener = null;
-  }
-
-  function initHmModal() {
-    const opener = document.getElementById("hm-prompt-open");
-    const modal = document.getElementById("hm-prompt-modal");
-    if (!opener || !modal) return;
-    opener.addEventListener("click", () => openHmModal(opener));
-    modal.querySelectorAll("[data-hm-close]").forEach((el) => el.addEventListener("click", closeHmModal));
-    modal.querySelectorAll("[data-hm-view]").forEach((btn) => {
-      btn.addEventListener("click", () => setHmView(btn.getAttribute("data-hm-view")));
-    });
-  }
-
-  // 8. Copy helper (language-aware). Passing several ids links their
-  //    "copied" state, e.g. the card button and the modal button.
-  function bindCopy(ids, getText, normalKeys, copiedKey = "faq.copied") {
-    const keys = [].concat(normalKeys);
-    // Buttons with icons keep them and only swap the [data-copy-label] text.
-    const group = []
-      .concat(ids)
-      .map((id, i) => {
-        const btn = document.getElementById(id);
-        if (!btn) return null;
-        return { btn, label: btn.querySelector("[data-copy-label]") || btn, key: keys[i] || keys[0] };
-      })
-      .filter(Boolean);
-    if (!group.length) return;
+  // 7. Copy helper (language-aware)
+  function bindCopy(id, getText, normalKey) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
     let resetTimer = null;
-    const onClick = async () => {
+    btn.addEventListener("click", async () => {
       const txt = getText();
       try {
         await navigator.clipboard.writeText(txt);
@@ -1441,20 +1193,13 @@
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      group.forEach(({ btn, label }) => {
-        label.textContent = t(copiedKey);
-        btn.classList.add("is-copied");
-      });
+      btn.textContent = t("faq.copied");
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
-        group.forEach(({ btn, label, key }) => {
-          label.textContent = t(key);
-          btn.classList.remove("is-copied");
-        });
+        btn.textContent = t(normalKey);
         resetTimer = null;
       }, 2000);
-    };
-    group.forEach(({ btn }) => btn.addEventListener("click", onClick));
+    });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -1463,10 +1208,8 @@
     const promptEl = document.getElementById("ai-prompt-box");
     const syncPrompt = () => {
       if (promptEl) promptEl.textContent = getSelfHostPrompt();
-      renderHmPrompt();
     };
     syncPrompt();
-    initHmModal();
 
     initDesktopStage();
     initReveal();
@@ -1478,12 +1221,6 @@
     syncRelease();
 
     bindCopy("copy-prompt", () => getSelfHostPrompt(), "faq.copy_prompt");
-    bindCopy(
-      ["copy-hm-prompt", "copy-hm-prompt-modal"],
-      () => getHmSignPrompt(),
-      ["hm.o3_ai_btn", "hm.modal_copy"],
-      "hm.o3_ai_copied"
-    );
 
     window.addEventListener("openuu:langchange", () => {
       syncPrompt();

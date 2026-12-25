@@ -58,7 +58,6 @@ guess_content_type() {
     *.msi) echo "application/x-msi" ;;
     *.zip) echo "application/zip" ;;
     *.apk) echo "application/vnd.android.package-archive" ;;
-    *.hap) echo "application/octet-stream" ;;
     *.ipa) echo "application/octet-stream" ;;
     *.deb) echo "application/vnd.debian.binary-package" ;;
     *.tar.gz|*.tgz) echo "application/gzip" ;;

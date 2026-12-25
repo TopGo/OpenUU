@@ -64,7 +64,6 @@ What that looks like day to day:
 - **macOS: its own Dock icon.** Each remote app appears in `Cmd+Tab` and Mission Control, shows unread badges, and opens when you click its notification.
 - **Windows: its own taskbar button.** Each remote app gets a separate `AppUserModelID`, so Windows doesn't group it under OpenUU.
 - **Linux: X11 and GNOME Wayland.** Native GTK4 + GStreamer windows, with `XComposite` per-window capture on X11 and `xdg-desktop-portal` + PipeWire + companion GNOME Shell Extension on GNOME Wayland.
-- **HarmonyOS NEXT: PC, Tablet and Phone.** One native ArkTS + N-API app runs across HarmonyOS PCs (independent borderless multi-window workbench, frosted HUD capsule bar, dynamic taskbar app icons with unread badges, and file drag-out), tablets and phones (adaptive touch canvas and soft-key bar).
 - **Browser: pop-out and PiP.** In the [Web Client](https://openuu.1kb.ren/web/), any app pops out into a standalone OS window sized 1:1 to the remote window, or stays on top in Picture-in-Picture.
 - **Resize and type as if it were local.** Drag a window edge and the remote window resizes live. You type with your local IME.
 - **Clipboard and files cross machines.** Text and images sync both ways, and you can drag a file from Finder on your office Mac straight into a chat app on your home Mac.
@@ -117,7 +116,7 @@ The macOS, Windows and Linux apps are both controller and host, and ship in 10 l
 ## Quick Start
 
 1. **Turn on Host Mode on the device you want to control** (Mac, Windows PC, Linux PC or Android device). On macOS, grant **Screen Recording** and **Accessibility** the first time; Windows needs no setup. On Linux, X11 works out of the box; GNOME Wayland uses the system Screen Cast portal, plus the optional companion GNOME Shell Extension for Single-App Window mode.
-2. **Connect from a controller.** Use the native OpenUU app (Mac, Windows, Linux, HarmonyOS NEXT, iOS or Android), or open [openuu.1kb.ren/web](https://openuu.1kb.ren/web/) in a browser. The controller needs nothing installed; the host still needs OpenUU.
+2. **Connect from a controller.** Use the native OpenUU app (Mac, Windows, Linux, iOS or Android), or open [openuu.1kb.ren/web](https://openuu.1kb.ren/web/) in a browser. The controller needs nothing installed; the host still needs OpenUU.
    - **Same LAN**: pick the discovered device and enter its access password.
    - **Over the internet**: enter the host's 9-digit device code and password, or paste its `openuu://` connection ticket.
 3. **Open a single app window or the full desktop.** Trusted devices reconnect without asking for the password again.
@@ -147,7 +146,6 @@ Prebuilt packages are on [**GitHub Releases**](https://github.com/onekb/OpenUU/r
 | **macOS (Apple Silicon & Intel)** | Client & Host | `OpenUU-*-macOS-arm64.dmg` (Apple Silicon)<br />`OpenUU-*-macOS-x86_64.dmg` (Intel) | macOS 14.0+; Single-App Window, Full Desktop, Launch at Login & auto-start Host |
 | **Windows (x64)** | Client & Host | `OpenUU-*-Windows-x64-Setup.exe` (installer)<br />`OpenUU-*-Windows-x64.zip` (portable) | Windows 10 / 11 64-bit; optional `SYSTEM` background service for lock-screen unlock & UAC, plus launch-at-startup & auto-start Host in both service and portable modes |
 | **Linux (X11 & Wayland)** | Client & Host | `OpenUU-*-Linux-amd64.deb` / `arm64.deb`<br />`OpenUU-*-Linux-*.tar.gz` | Linux Mint 22.3+ (X11) & Ubuntu 24.04 / 26.04+ (GNOME Wayland); native `XComposite` single-window & full-desktop on X11, `xdg-desktop-portal` + PipeWire + companion GNOME Shell Extension on Wayland |
-| **HarmonyOS NEXT (PC / Tablet / Phone)** | Client | [AppGallery Open Beta](https://openuu.1kb.ren/#harmonyos)<br />`OpenUU-*-HarmonyOS-unsigned-arm64.hap` | HarmonyOS NEXT (`2in1` PC, Tablet & Phone, `arm64`); independent multi-window workbench on PC, adaptive touch workbench on tablet & phone |
 | **Android** | Client & Host | `OpenUU-*-Android-arm64.apk` | Android 8.0+ (`arm64-v8a`); host offers Basic (full screen) and Multi-Window (per-app) modes |
 | **iOS / iPadOS** | Client | `OpenUU-*-iOS-unsigned.ipa` | iOS 17.0+; unsigned IPA for sideloading |
 | **Web Browser** | Client | [openuu.1kb.ren/web](https://openuu.1kb.ren/web/)<br />`OpenUU-*-Web-Client.zip` (self-host) | Chrome / Edge / Safari 26+ / Firefox; Chrome / Edge 116+ for PiP and PWA. The host must run OpenUU. |
@@ -192,15 +190,6 @@ mkdir openuu && tar -xzf OpenUU-*-Linux-x86_64.tar.gz -C openuu
 
 - **X11**: Single-App Window (via `XComposite`) and Full Desktop work out of the box.
 - **GNOME Wayland**: Full Desktop goes through `xdg-desktop-portal` + PipeWire, so GNOME asks you to pick a screen the first time. Single-App Window uses the bundled companion GNOME Shell Extension, which OpenUU installs and enables for you; log out and back in once if GNOME Shell hasn't loaded it yet.
-
-</details>
-
-<details>
-<summary><b>HarmonyOS NEXT (PC / Tablet / Phone): AppGallery Open Beta & unsigned HAP</b></summary>
-
-<br />
-
-Recommended: visit [**openuu.1kb.ren/#harmonyos**](https://openuu.1kb.ren/#harmonyos) to join the **Huawei AppGallery Open Beta** (one-tap install, no developer mode needed). Developers can also download `OpenUU-*-HarmonyOS-unsigned-arm64.hap` (uses standard permissions only, no restricted ACLs), change `bundleName`, and self-sign with a free Huawei Developer debug certificate (a one-click AI self-sign prompt is available on the website).
 
 </details>
 
@@ -339,12 +328,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 # Headless X11 + Wayland E2E verification: ./scripts/verify-linux-e2e.sh
 ```
 
-**HarmonyOS NEXT Client (PC / Tablet / Phone)**
-```bash
-./scripts/build-ohos.sh
-# Output: ./build/OpenUU-HarmonyOS-unsigned.hap
-```
-
 **Android Client & Host**
 ```bash
 ./scripts/build-android.sh
@@ -425,7 +408,6 @@ To check public STUN reachability on the current network, run `cargo test -p ope
 - `proto/openuu.proto`: cross-platform Protobuf v3 control protocol (H.264 / HEVC)
 - `apps/macos`: macOS app (SwiftUI + AppKit + ScreenCaptureKit + VideoToolbox)
 - `apps/windows`: Windows app (.NET 8 WPF + Win32/DWM + DXGI + Media Foundation)
-- `apps/ohos`: HarmonyOS NEXT universal client for PC (`2in1`), Tablet and Phone (ArkTS + ArkUI + N-API C++ + OH_VideoDecoder)
 - `apps/ios`: iOS / iPadOS app (SwiftUI + UIKit + VideoToolbox)
 - `apps/android`: Android app (Kotlin + Jetpack Compose + MediaCodec)
 - `deploy/`: Docker Compose, Cloudflare Workers, the website, and the static Web Client (`deploy/cloudflare-worker/public/web/`)

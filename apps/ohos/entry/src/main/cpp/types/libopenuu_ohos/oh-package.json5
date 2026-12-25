@@ -1,6 +1,0 @@
-{
-  "name": "libopenuu_ohos.so",
-  "types": "./index.d.ts",
-  "version": "1.0.0",
-  "description": "OpenUU native Rust core, OH_VideoDecoder hardware decoder, and OHAudio player for HarmonyOS."
-}

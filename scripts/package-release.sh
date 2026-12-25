@@ -279,14 +279,6 @@ ditto "$ROOT_DIR/build/OpenUUMobile-iOS.app" "$IPA_STAGE/Payload/OpenUUMobile.ap
 )
 rm -rf "$IPA_STAGE"
 
-if [ -f "$ROOT_DIR/build/OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap" ]; then
-  echo "==> Including OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap ..."
-  cp "$ROOT_DIR/build/OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap" "$REL_DIR/OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap"
-elif [ -f "$ROOT_DIR/build/OpenUU-HarmonyOS-unsigned-arm64.hap" ]; then
-  echo "==> Including OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap ..."
-  cp "$ROOT_DIR/build/OpenUU-HarmonyOS-unsigned-arm64.hap" "$REL_DIR/OpenUU-v${RELEASE_VERSION}-HarmonyOS-unsigned-arm64.hap"
-fi
-
 # Windows CI emits the optional helper alongside the installer, never inside it.
 for suffix in .exe -notices.txt; do
   plugin="OpenUU-Tailscale-win-x64$suffix"

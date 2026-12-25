@@ -1,4 +1,4 @@
-/* OpenUU hero feature sphere: 20 signature features on a rotating Fibonacci sphere. */
+/* OpenUU hero feature sphere: 19 signature features on a rotating Fibonacci sphere. */
 (() => {
   const t = (key) => (window.OpenUUI18n ? window.OpenUUI18n.t(key) : key);
 
@@ -19,12 +19,11 @@
     { n: 6, g: "window", star: false, href: "#why", rel: [11, 7, 1] },
     { n: 7, g: "window", star: true, href: "#download", rel: [1, 3, 20] },
     { n: 8, g: "mobile", star: true, href: "#mobile", rel: [3, 12, 9] },
-    { n: 9, g: "mobile", star: true, href: "#mobile", rel: [10, 11, 14] },
+    { n: 9, g: "mobile", star: true, href: "#mobile", rel: [10, 11, 8] },
     { n: 10, g: "mobile", star: false, href: "#mobile", rel: [9, 11, 13] },
-    { n: 11, g: "mobile", star: false, href: "#mobile", rel: [6, 10, 14] },
+    { n: 11, g: "mobile", star: false, href: "#mobile", rel: [6, 10, 9] },
     { n: 12, g: "mobile", star: true, href: "#mobile", rel: [8, 15, 19] },
-    { n: 13, g: "mobile", star: true, href: "#web-client", rel: [1, 14, 4] },
-    { n: 14, g: "mobile", star: true, href: "#harmonyos", rel: [9, 11, 13] },
+    { n: 13, g: "mobile", star: true, href: "#web-client", rel: [1, 4, 20] },
     { n: 15, g: "net", star: true, href: "#why", rel: [16, 17, 20] },
     { n: 16, g: "net", star: true, href: "#why", rel: [15, 20, 17] },
     { n: 17, g: "net", star: false, href: "#download", rel: [15, 5, 20] },

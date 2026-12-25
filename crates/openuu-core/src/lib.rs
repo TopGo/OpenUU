@@ -17,5 +17,5 @@ pub use identity::{default_cache_dir, set_global_app_dirs};
 
 #[cfg(any(target_os = "macos", windows, feature = "embedded-tsnet"))]
 mod ts_socket;
-#[cfg(any(target_os = "macos", windows, target_os = "ios", target_os = "android", target_env = "ohos"))]
+#[cfg(any(target_os = "macos", windows, target_os = "ios", target_os = "android"))]
 mod tailscale;

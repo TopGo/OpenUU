@@ -96,93 +96,11 @@
       "hero.more.desktop": "查看全部平台与手机版 ›",
       "hero.more.mobile": "查看 Mac / Windows / Linux 电脑版 ›",
       "hero.more.web": "下载原生客户端 ›",
-      "hero.r1": "Mac · Windows · Linux · iOS · 安卓 · 鸿蒙 · 网页版",
+      "hero.r1": "Mac · Windows · Linux · iOS · 安卓 · 网页版",
       "plat.aria": "支持的平台",
       "plat.android": "安卓",
-      "plat.harmony": "鸿蒙 NEXT",
       "plat.web": "网页版",
       "plat.new": "新",
-      "hero.dl.harmonyos": "加入鸿蒙版公测",
-      "hero.more.harmonyos": "查看鸿蒙版 3 种安装方式 ›",
-      "dl.hm_title": "鸿蒙 PC / 平板 / 手机",
-      "dl.hm_desc": "HarmonyOS NEXT 原生控制端，远控 Mac、Windows、Linux 电脑。华为应用市场公测中，也可扫码或下载未签名 .hap 安装。",
-      "dl.hm_btn": "加入华为应用市场公测 ↗",
-      "dl.hm_more": "查看全部 3 种安装方式 ›",
-      "hm.eyebrow": "HarmonyOS NEXT · 原生控制端",
-      "hm.h3": "鸿蒙 PC / 平板 / 手机，三种方式任选安装",
-      "hm.sub": "原生鸿蒙控制端，随时远控家里或公司的 Mac、Windows、Linux 电脑。推荐通过华为应用市场公测安装。",
-      "hm.dev_pc": "鸿蒙 PC",
-      "hm.dev_tablet": "平板",
-      "hm.dev_phone": "手机",
-      "hm.o1_tag": "方案一 · 推荐",
-      "hm.o1_h": "华为应用市场公开测试",
-      "hm.o1_p": "鸿蒙 PC / 平板 / 手机点击即直达 AppGallery 公测页，免开发者模式一键安装（正式上架版审核中）。",
-      "hm.o1_btn": "打开 AppGallery 公测页",
-      "hm.o1_note": "邀请链接直达 · 无需开发者模式",
-      "hm.o2_tag": "方案二 · 扫码",
-      "hm.o2_h": "扫码加入公测",
-      "hm.o2_p": "用鸿蒙手机或平板的相机 / 扫一扫识别下方二维码，即可打开同一公测页。",
-      "hm.o2_title": "已在手机上浏览？点二维码直接打开公测页",
-      "hm.o2_alt": "OpenUU 鸿蒙版华为应用市场公测二维码",
-      "hm.o2_note": "已在手机上浏览？直接点二维码也能打开",
-      "hm.o3_tag": "方案三 · 开发者 / 极客",
-      "hm.o3_h": "未签名 .hap 自签包",
-      "hm.o3_p": "无受限 ACL 权限，支持使用自己的华为开发者调试证书改包名自签安装。",
-      "hm.o3_btn": "下载未签名 .hap",
-      "hm.o3_ai_btn": "复制 AI 自签 Prompt",
-      "hm.o3_ai_copied": "已复制 ✓",
-      "hm.o3_ai_hint": "粘贴给 Claude Code / Cursor / Antigravity / Trae，让 AI 自动帮你在鸿蒙设备完成自签名安装",
-      "hm.o3_ai_peek": "查看 Prompt 内容",
-      "hm.modal_title": "AI 自签名安装 Prompt",
-      "hm.modal_close": "关闭",
-      "hm.modal_copy": "一键复制 Prompt",
-      "hm.modal_works": "适用于",
-      "hm.modal_foot": "粘贴到任意 AI 编程工具即可自动执行",
-      "hm.modal_stats": "{lines} 行 · {chars} 字",
-      "hm.modal_view": "显示方式",
-      "hm.modal_view_rich": "排版",
-      "hm.modal_view_raw": "纯文本",
-      "hm.verify": "官方鸿蒙应用标识：包名 <code>ren.onekb.openuu</code> · 华为 AppGallery APP ID <code>6917624071734714463</code> · 官方支持邮箱 <a href=\"mailto:1@1kb.ren\">1@1kb.ren</a>",
-      "hm_sign_prompt": `你是我的鸿蒙（HarmonyOS NEXT）开发助手。请一步步帮我把 OpenUU 的未签名安装包自签名，并安装到我已连接的鸿蒙设备（PC / 平板 / 手机）上。
-
-背景信息：
-- 安装包：OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap（arm64，约 26 MB）
-- 下载地址：https://openuu.1kb.ren/v1/r2/v0.12.5/OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap（如果本地还没有，请先用 curl 下载到当前目录）
-- 项目源码：https://github.com/onekb/OpenUU
-- 原包名 ren.onekb.openuu 已被官方注册，我必须换成自己的唯一包名（例如 com.<我的名字>.openuu）。OpenUU 只使用普通系统权限，没有任何受限 ACL 权限，所以用免费的调试证书即可安装。
-
-请按以下步骤执行：
-
-第 1 步：检查本机环境
-- 检查是否安装了 DevEco Studio（或 HarmonyOS Command Line Tools），找到 hap-sign-tool.jar 和 hdc 的实际路径（通常位于 sdk/default/openharmony/toolchains/ 及其 lib/ 子目录；macOS 一般在 /Applications/DevEco-Studio.app/Contents/sdk/ 下）。
-- 检查 java（JDK 17+）是否可用。
-- 缺少任何一项，请告诉我下载地址和安装方法，并把 hdc 加入 PATH。
-
-第 2 步：连接设备并读取 UDID
-- 指导我在设备上开启开发者模式（设置 → 关于本机 → 连续点击「软件版本」7 次），再在「开发者选项」中打开 USB 调试或无线调试（无线调试用 hdc tconn <IP>:<端口> 连接）。
-- 运行 hdc list targets 确认设备已连接，然后运行 hdc shell bm get -u（部分版本为 bm get --udid）读取设备 UDID，并展示给我。
-
-第 3 步：在 AppGallery Connect 申请免费调试证书与 Profile（需要我手动操作，请逐步引导）
-- 先确定我的唯一包名（bundleName），并在本地生成密钥库与证书请求：用 DevEco Studio 的 Build → Generate Key and CSR 生成 .p12 和 .csr，记录 keyAlias、密钥库密码和密钥密码。
-- 引导我登录 https://developer.huawei.com/consumer/cn/service/josp/agc/index.html ：
-  a) 「证书、APP ID 和 Profile」→「设备」：用上面的 UDID 注册设备；
-  b) 「证书」：上传 .csr 申请「调试证书」，下载 .cer；
-  c) 「APP ID」：用我的新包名创建应用；
-  d) 「Profile」：选择该 APP ID、类型「调试」，绑定上面的调试证书和设备，下载 .p7b。
-- 每一步需要我在网页上点击时，请暂停并等我回复「完成」后再继续。
-
-第 4 步：修改包名、签名并安装
-- .hap 本质是 zip 包。解包后把 module.json 中的 app.bundleName 和 pack.info 中的 summary.app.bundleName 从 ren.onekb.openuu 改为我的新包名（不要修改其他二进制文件）。
-- 重新打包时，请用 Python zipfile 等方式保持每个条目原有的压缩方式（尤其是 libs/ 下未压缩的 .so 必须保持 STORED），输出 openuu-patched-unsigned.hap。
-- 用以下命令签名（替换尖括号内容）：
-  java -jar hap-sign-tool.jar sign-app -mode localSign -signAlg SHA256withECDSA -keyAlias "<keyAlias>" -keyPwd "<密钥密码>" -keystoreFile "<xxx.p12>" -keystorePwd "<密钥库密码>" -appCertFile "<xxx.cer>" -profileFile "<xxx.p7b>" -inFile openuu-patched-unsigned.hap -outFile openuu-signed.hap
-- 用 hdc install -r openuu-signed.hap 安装；如果设备上已有其他签名的 OpenUU，请先 hdc uninstall <包名>。
-- 安装成功后，根据 module.json 中的入口 Ability 名称运行 hdc shell aa start -a <Ability> -b <我的包名> 启动应用。
-
-要求：
-- 每一步执行前先用简单的语言说明要做什么、为什么；执行后告诉我结果。
-- 遇到报错（如签名校验失败、包名与 Profile 不一致、证书与设备不匹配）请解释原因并给出修复办法。
-- 不要把我的证书密码写入任何会被提交到 Git 的文件。`,
       "hero.r2": "完全免费不限速",
       "hero.r3": "支持 10 种语言",
       "hero.ver_prefix": "当前版本 ",
@@ -222,8 +140,6 @@
       "sphere.f12.d": "局域网内安卓手机黑着屏待机，你照样能在电脑上流畅操控手机里的 App，既省电又防旁人偷看。",
       "sphere.f13.t": "浏览器免装远控",
       "sphere.f13.d": "临时借用电脑打开网页就能远控，每个远端软件都能 1:1 弹出成独立系统窗口或置顶画中画（PiP）。",
-      "sphere.f14.t": "鸿蒙原生控制",
-      "sphere.f14.d": "HarmonyOS NEXT 原生覆盖鸿蒙 PC、平板、手机，无需兼容层；鸿蒙 PC 还支持独立无边框远端窗口、动态任务栏图标与文件拖出。",
       "sphere.f15.t": "五路竞速直连",
       "sphere.f15.d": "局域网、公网 IPv6、P2P 打洞、自建中继与公共中继同时竞速择优；开着 Clash / Surge 也能走局域网直连。",
       "sphere.f16.t": "白话链路体检",
@@ -613,93 +529,11 @@
       "hero.more.desktop": "查看全部平台與手機版 ›",
       "hero.more.mobile": "查看 Mac / Windows / Linux 電腦版 ›",
       "hero.more.web": "下載原生用戶端 ›",
-      "hero.r1": "Mac · Windows · Linux · iOS · Android · 鴻蒙 · 網頁版",
+      "hero.r1": "Mac · Windows · Linux · iOS · Android · 網頁版",
       "plat.aria": "支援的平台",
       "plat.android": "Android",
-      "plat.harmony": "鴻蒙 NEXT",
       "plat.web": "網頁版",
       "plat.new": "新",
-      "hero.dl.harmonyos": "加入鴻蒙版公測",
-      "hero.more.harmonyos": "查看鴻蒙版 3 種安裝方式 ›",
-      "dl.hm_title": "鴻蒙 PC / 平板 / 手機",
-      "dl.hm_desc": "HarmonyOS NEXT 原生控制端，遠端控制 Mac、Windows、Linux 電腦。華為應用市場公測中，也可掃碼或下載未簽名 .hap 安裝。",
-      "dl.hm_btn": "加入華為應用市場公測 ↗",
-      "dl.hm_more": "查看全部 3 種安裝方式 ›",
-      "hm.eyebrow": "HarmonyOS NEXT · 原生控制端",
-      "hm.h3": "鴻蒙 PC / 平板 / 手機，三種方式任選安裝",
-      "hm.sub": "原生鴻蒙控制端，隨時遠端控制家裡或公司的 Mac、Windows、Linux 電腦。推薦透過華為應用市場公測安裝。",
-      "hm.dev_pc": "鴻蒙 PC",
-      "hm.dev_tablet": "平板",
-      "hm.dev_phone": "手機",
-      "hm.o1_tag": "方案一 · 推薦",
-      "hm.o1_h": "華為應用市場公開測試",
-      "hm.o1_p": "鴻蒙 PC / 平板 / 手機點擊即直達 AppGallery 公測頁，免開發者模式一鍵安裝（正式上架版審核中）。",
-      "hm.o1_btn": "開啟 AppGallery 公測頁",
-      "hm.o1_note": "邀請連結直達 · 無需開發者模式",
-      "hm.o2_tag": "方案二 · 掃碼",
-      "hm.o2_h": "掃碼加入公測",
-      "hm.o2_p": "用鴻蒙手機或平板的相機 / 掃一掃辨識下方 QR 碼，即可開啟同一公測頁。",
-      "hm.o2_title": "已在手機上瀏覽？點 QR 碼直接開啟公測頁",
-      "hm.o2_alt": "OpenUU 鴻蒙版華為應用市場公測 QR 碼",
-      "hm.o2_note": "已在手機上瀏覽？直接點 QR 碼也能開啟",
-      "hm.o3_tag": "方案三 · 開發者 / 極客",
-      "hm.o3_h": "未簽名 .hap 自簽套件",
-      "hm.o3_p": "無受限 ACL 權限，支援使用自己的華為開發者除錯憑證修改套件名稱後自簽安裝。",
-      "hm.o3_btn": "下載未簽名 .hap",
-      "hm.o3_ai_btn": "複製 AI 自簽 Prompt",
-      "hm.o3_ai_copied": "已複製 ✓",
-      "hm.o3_ai_hint": "貼給 Claude Code / Cursor / Antigravity / Trae，讓 AI 自動幫你在鴻蒙裝置完成自簽名安裝",
-      "hm.o3_ai_peek": "查看 Prompt 內容",
-      "hm.modal_title": "AI 自簽名安裝 Prompt",
-      "hm.modal_close": "關閉",
-      "hm.modal_copy": "一鍵複製 Prompt",
-      "hm.modal_works": "適用於",
-      "hm.modal_foot": "貼到任何 AI 程式開發工具即可自動執行",
-      "hm.modal_stats": "{lines} 行 · {chars} 字",
-      "hm.modal_view": "顯示方式",
-      "hm.modal_view_rich": "排版",
-      "hm.modal_view_raw": "純文字",
-      "hm.verify": "官方鴻蒙應用標識：套件名 <code>ren.onekb.openuu</code> · 華為 AppGallery APP ID <code>6917624071734714463</code> · 官方支援信箱 <a href=\"mailto:1@1kb.ren\">1@1kb.ren</a>",
-      "hm_sign_prompt": `你是我的鴻蒙（HarmonyOS NEXT）開發助手。請一步步幫我把 OpenUU 的未簽名安裝包自簽名，並安裝到我已連接的鴻蒙裝置（PC / 平板 / 手機）上。
-
-背景資訊：
-- 安裝包：OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap（arm64，約 26 MB）
-- 下載網址：https://openuu.1kb.ren/v1/r2/v0.12.5/OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap（如果本機還沒有，請先用 curl 下載到目前目錄）
-- 專案原始碼：https://github.com/onekb/OpenUU
-- 原套件名稱 ren.onekb.openuu 已被官方註冊，我必須換成自己的唯一套件名稱（例如 com.<我的名字>.openuu）。OpenUU 只使用一般系統權限，沒有任何受限 ACL 權限，所以用免費的除錯憑證即可安裝。
-
-請依以下步驟執行：
-
-第 1 步：檢查本機環境
-- 檢查是否已安裝 DevEco Studio（或 HarmonyOS Command Line Tools），找出 hap-sign-tool.jar 和 hdc 的實際路徑（通常位於 sdk/default/openharmony/toolchains/ 及其 lib/ 子目錄；macOS 一般在 /Applications/DevEco-Studio.app/Contents/sdk/ 下）。
-- 檢查 java（JDK 17+）是否可用。
-- 缺少任何一項，請告訴我下載網址和安裝方式，並把 hdc 加入 PATH。
-
-第 2 步：連接裝置並讀取 UDID
-- 引導我在裝置上開啟開發人員模式（設定 → 關於本機 → 連續點擊「軟體版本」7 次），再到「開發人員選項」開啟 USB 偵錯或無線偵錯（無線偵錯用 hdc tconn <IP>:<連接埠> 連線）。
-- 執行 hdc list targets 確認裝置已連線，然後執行 hdc shell bm get -u（部分版本為 bm get --udid）讀取裝置 UDID，並顯示給我。
-
-第 3 步：在 AppGallery Connect 申請免費除錯憑證與 Profile（需要我手動操作，請逐步引導）
-- 先確定我的唯一套件名稱（bundleName），並在本機產生金鑰庫與憑證請求：用 DevEco Studio 的 Build → Generate Key and CSR 產生 .p12 和 .csr，記下 keyAlias、金鑰庫密碼和金鑰密碼。
-- 引導我登入 https://developer.huawei.com/consumer/cn/service/josp/agc/index.html ：
-  a) 「憑證、APP ID 和 Profile」→「裝置」：用上面的 UDID 註冊裝置；
-  b) 「憑證」：上傳 .csr 申請「除錯憑證」，下載 .cer；
-  c) 「APP ID」：用我的新套件名稱建立應用程式；
-  d) 「Profile」：選擇該 APP ID、類型「除錯」，綁定上面的除錯憑證和裝置，下載 .p7b。
-- 每一步需要我在網頁上點擊時，請暫停並等我回覆「完成」後再繼續。
-
-第 4 步：修改套件名稱、簽名並安裝
-- .hap 本質上是 zip 檔。解開後把 module.json 中的 app.bundleName 和 pack.info 中的 summary.app.bundleName 從 ren.onekb.openuu 改為我的新套件名稱（不要修改其他二進位檔案）。
-- 重新打包時，請用 Python zipfile 等方式保留每個項目原本的壓縮方式（尤其是 libs/ 下未壓縮的 .so 必須維持 STORED），輸出 openuu-patched-unsigned.hap。
-- 用以下指令簽名（替換尖括號內容）：
-  java -jar hap-sign-tool.jar sign-app -mode localSign -signAlg SHA256withECDSA -keyAlias "<keyAlias>" -keyPwd "<金鑰密碼>" -keystoreFile "<xxx.p12>" -keystorePwd "<金鑰庫密碼>" -appCertFile "<xxx.cer>" -profileFile "<xxx.p7b>" -inFile openuu-patched-unsigned.hap -outFile openuu-signed.hap
-- 用 hdc install -r openuu-signed.hap 安裝；如果裝置上已有其他簽名的 OpenUU，請先 hdc uninstall <套件名稱>。
-- 安裝成功後，依 module.json 中的入口 Ability 名稱執行 hdc shell aa start -a <Ability> -b <我的套件名稱> 啟動應用程式。
-
-要求：
-- 每一步執行前先用淺白的語言說明要做什麼、為什麼；執行後告訴我結果。
-- 遇到錯誤（如簽名驗證失敗、套件名稱與 Profile 不一致、憑證與裝置不符）請解釋原因並提供修復方法。
-- 不要把我的憑證密碼寫入任何會被提交到 Git 的檔案。`,
       "hero.r2": "完全免費不限速",
       "hero.r3": "支援 10 種語言",
       "hero.ver_prefix": "目前版本 ",
@@ -739,8 +573,6 @@
       "sphere.f12.d": "區域網路內的 Android 手機黑著螢幕待機，你照樣能在電腦上流暢操控手機裡的 App，既省電又防旁人偷看。",
       "sphere.f13.t": "瀏覽器免裝遠端",
       "sphere.f13.d": "臨時借用電腦打開網頁就能遠端控制，每個遠端軟體都能 1:1 彈出成獨立系統視窗或置頂子母畫面（PiP）。",
-      "sphere.f14.t": "鴻蒙原生控制",
-      "sphere.f14.d": "HarmonyOS NEXT 原生涵蓋鴻蒙 PC、平板、手機，無需相容層；鴻蒙 PC 還支援獨立無邊框遠端視窗、動態工作列圖示與檔案拖出。",
       "sphere.f15.t": "五路競速直連",
       "sphere.f15.d": "區域網路、公網 IPv6、P2P 打洞、自建中繼與公共中繼同時競速擇優；開著 Clash / Surge 也能走區域網路直連。",
       "sphere.f16.t": "白話連線健檢",
@@ -1130,93 +962,11 @@
       "hero.more.desktop": "All platforms & mobile apps ›",
       "hero.more.mobile": "View Mac, Windows & Linux desktop apps ›",
       "hero.more.web": "Download native apps ›",
-      "hero.r1": "Mac · Windows · Linux · iOS · Android · HarmonyOS · Web",
+      "hero.r1": "Mac · Windows · Linux · iOS · Android · Web",
       "plat.aria": "Supported platforms",
       "plat.android": "Android",
-      "plat.harmony": "HarmonyOS NEXT",
       "plat.web": "Web",
       "plat.new": "New",
-      "hero.dl.harmonyos": "Join the HarmonyOS beta",
-      "hero.more.harmonyos": "See all 3 HarmonyOS install options ›",
-      "dl.hm_title": "HarmonyOS PC / Tablet / Phone",
-      "dl.hm_desc": "Native HarmonyOS NEXT client for controlling your Mac, Windows and Linux computers. Open beta on Huawei AppGallery, or install via QR code or an unsigned .hap.",
-      "dl.hm_btn": "Join the AppGallery beta ↗",
-      "dl.hm_more": "See all 3 install options ›",
-      "hm.eyebrow": "HarmonyOS NEXT · Native client",
-      "hm.h3": "HarmonyOS PC, tablet & phone — three ways to install",
-      "hm.sub": "A native HarmonyOS client for remotely controlling your Mac, Windows and Linux computers at home or at work. We recommend installing through the Huawei AppGallery open beta.",
-      "hm.dev_pc": "HarmonyOS PC",
-      "hm.dev_tablet": "Tablet",
-      "hm.dev_phone": "Phone",
-      "hm.o1_tag": "Option 1 · Recommended",
-      "hm.o1_h": "Huawei AppGallery open beta",
-      "hm.o1_p": "On a HarmonyOS PC, tablet or phone, one tap opens the AppGallery beta page for a one-click install — no developer mode needed (the public listing is under review).",
-      "hm.o1_btn": "Open the AppGallery beta page",
-      "hm.o1_note": "Direct invite link · No developer mode",
-      "hm.o2_tag": "Option 2 · QR code",
-      "hm.o2_h": "Scan to join the beta",
-      "hm.o2_p": "Scan the QR code below with your HarmonyOS phone or tablet camera or the Scan app to open the same beta page.",
-      "hm.o2_title": "Already on your phone? Tap the QR code to open the beta page",
-      "hm.o2_alt": "QR code for the OpenUU HarmonyOS open beta on Huawei AppGallery",
-      "hm.o2_note": "Already on your phone? Just tap the QR code",
-      "hm.o3_tag": "Option 3 · Developers",
-      "hm.o3_h": "Unsigned .hap for self-signing",
-      "hm.o3_p": "Requests no restricted ACL permissions, so you can change the bundle name and self-sign it with your own Huawei developer debug certificate.",
-      "hm.o3_btn": "Download unsigned .hap",
-      "hm.o3_ai_btn": "Copy AI self-sign prompt",
-      "hm.o3_ai_copied": "Copied ✓",
-      "hm.o3_ai_hint": "Paste it into Claude Code / Cursor / Antigravity / Trae and let the AI self-sign and install it on your HarmonyOS device",
-      "hm.o3_ai_peek": "View prompt",
-      "hm.modal_title": "AI self-sign install prompt",
-      "hm.modal_close": "Close",
-      "hm.modal_copy": "Copy prompt",
-      "hm.modal_works": "Works with",
-      "hm.modal_foot": "Paste it into any AI coding tool and let it run",
-      "hm.modal_stats": "{lines} lines · {chars} chars",
-      "hm.modal_view": "View mode",
-      "hm.modal_view_rich": "Formatted",
-      "hm.modal_view_raw": "Plain text",
-      "hm.verify": "Official HarmonyOS App Attribution: Package <code>ren.onekb.openuu</code> · Huawei AppGallery APP ID <code>6917624071734714463</code> · Official Support <a href=\"mailto:1@1kb.ren\">1@1kb.ren</a>",
-      "hm_sign_prompt": `You are my HarmonyOS NEXT development assistant. Please walk me through self-signing the unsigned OpenUU package and installing it on my connected HarmonyOS device (PC / tablet / phone), one step at a time.
-
-Context:
-- Package: OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap (arm64, about 26 MB)
-- Download URL: https://openuu.1kb.ren/v1/r2/v0.12.5/OpenUU-v0.12.5-HarmonyOS-unsigned-arm64.hap (if it isn't in the current directory yet, download it with curl first)
-- Source code: https://github.com/onekb/OpenUU
-- The original bundle name ren.onekb.openuu is already registered, so I must use my own unique bundle name (e.g. com.<myname>.openuu). OpenUU only requests normal system permissions and no restricted ACL permissions, so a free debug certificate is enough.
-
-Please follow these steps:
-
-Step 1: Check the local environment
-- Check whether DevEco Studio (or HarmonyOS Command Line Tools) is installed and find the actual paths of hap-sign-tool.jar and hdc (usually under sdk/default/openharmony/toolchains/ and its lib/ subfolder; on macOS typically inside /Applications/DevEco-Studio.app/Contents/sdk/).
-- Check that java (JDK 17+) is available.
-- If anything is missing, tell me where to download it and how to install it, and add hdc to PATH.
-
-Step 2: Connect the device and read its UDID
-- Guide me to enable Developer Mode on the device (Settings → About → tap "Software version" 7 times), then turn on USB debugging or Wireless debugging in Developer options (for wireless, connect with hdc tconn <IP>:<port>).
-- Run hdc list targets to confirm the device is connected, then run hdc shell bm get -u (bm get --udid on some versions) to read the device UDID and show it to me.
-
-Step 3: Create a free debug certificate and Profile in AppGallery Connect (I have to do this by hand; guide me step by step)
-- First settle on my unique bundleName, then generate a keystore and certificate request locally: use DevEco Studio's Build → Generate Key and CSR to create a .p12 and a .csr, and note the keyAlias, keystore password, and key password.
-- Guide me to sign in at https://developer.huawei.com/consumer/en/service/josp/agc/index.html :
-  a) "Certificates, app IDs, and profiles" → "Devices": register the device with the UDID above;
-  b) "Certificates": upload the .csr to request a debug certificate and download the .cer;
-  c) "App IDs": create an app with my new bundle name;
-  d) "Profiles": choose that app ID, type "Debug", bind the debug certificate and device above, and download the .p7b.
-- Whenever I need to click something on the website, pause and wait for me to reply "done" before continuing.
-
-Step 4: Patch the bundle name, sign, and install
-- A .hap is a zip archive. Extract it and change app.bundleName in module.json and summary.app.bundleName in pack.info from ren.onekb.openuu to my new bundle name (do not modify any other binary files).
-- When repacking, preserve each entry's original compression method (e.g. with Python's zipfile); uncompressed .so files under libs/ in particular must stay STORED. Write the result to openuu-patched-unsigned.hap.
-- Sign it with this command (replace the angle-bracket values):
-  java -jar hap-sign-tool.jar sign-app -mode localSign -signAlg SHA256withECDSA -keyAlias "<keyAlias>" -keyPwd "<key password>" -keystoreFile "<xxx.p12>" -keystorePwd "<keystore password>" -appCertFile "<xxx.cer>" -profileFile "<xxx.p7b>" -inFile openuu-patched-unsigned.hap -outFile openuu-signed.hap
-- Install it with hdc install -r openuu-signed.hap. If OpenUU signed with a different certificate is already on the device, run hdc uninstall <bundle name> first.
-- After a successful install, read the entry Ability name from module.json and launch the app with hdc shell aa start -a <Ability> -b <my bundle name>.
-
-Requirements:
-- Before each step, explain in plain language what you are about to do and why; afterwards, tell me the result.
-- If you hit an error (signature verification failure, bundle name not matching the Profile, certificate not matching the device, etc.), explain the cause and how to fix it.
-- Never write my certificate passwords into any file that could be committed to Git.`,
       "hero.r2": "Free, no speed caps",
       "hero.r3": "10 Languages Built-In",
       "hero.ver_prefix": "Latest ",
@@ -1256,8 +1006,6 @@ Requirements:
       "sphere.f12.d": "Leave your Android phone on the LAN with its screen off and still control its apps smoothly from your PC — saves battery and keeps prying eyes away.",
       "sphere.f13.t": "Browser, No Install",
       "sphere.f13.d": "Remote-control from a borrowed computer with just a browser; pop each remote app out 1:1 as its own system window or an always-on-top PiP.",
-      "sphere.f14.t": "Native HarmonyOS",
-      "sphere.f14.d": "Native HarmonyOS NEXT client for HarmonyOS PCs, tablets and phones — no compatibility layer. On HarmonyOS PC, remote apps open as standalone borderless windows with live taskbar icons and file drag-out.",
       "sphere.f15.t": "5-Way Racing Connect",
       "sphere.f15.d": "LAN, public IPv6, P2P hole punching, self-hosted relay and public relay race in parallel and the best path wins — LAN stays direct even with Clash / Surge running.",
       "sphere.f16.t": "Plain-Talk Diagnostics",
@@ -1597,7 +1345,7 @@ Requirements:
     }
   };
 
-  const I18N_ASSET_VER = "20261221-2";
+  const I18N_ASSET_VER = "20261225-1";
   let currentLang = detectInitialLang();
   const pendingLoads = {};
 

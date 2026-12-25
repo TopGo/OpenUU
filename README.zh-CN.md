@@ -64,7 +64,6 @@ OpenUU 可以只传一个软件窗口。它按原尺寸出现在你的桌面上�
 - **macOS：独立的程序坞图标。** 每个远端软件都会出现在 `Cmd+Tab` 和调度中心里，有未读角标，点通知就能打开。
 - **Windows：独立的任务栏按钮。** 每个远端软件使用独立的 `AppUserModelID`，不会被合并到 OpenUU 名下。
 - **Linux：原生支持 X11 与 GNOME Wayland。** 基于 GTK4 + GStreamer 原生窗口呈现；X11 下通过 `XComposite` 直接抓取单窗口，GNOME Wayland 下通过 `xdg-desktop-portal` + PipeWire 与配套 GNOME Shell 扩展实现单窗口与整屏远控。
-- **鸿蒙 HarmonyOS NEXT：PC、平板与手机三端通用。** 一套原生 ArkTS + N-API 应用同时适配鸿蒙 PC（独立无边框多窗口工作台、毛玻璃极简悬浮胶囊条、动态任务栏应用图标与未读角标、文件拖出到桌面）以及鸿蒙平板与手机（自适应触控画布与虚拟功能键盘）。
 - **浏览器：弹出窗口与画中画。** 在[网页版](https://openuu.1kb.ren/web/)里，任意软件都能弹出成独立的系统窗口，尺寸与远端窗口 1:1 一致；也可以用画中画置顶。
 - **缩放和打字都像本地软件。** 拖动窗口边缘，远端窗口实时跟着改尺寸；打字用的是你本机的输入法。
 - **剪贴板和文件跨机器互通。** 文字和图片双向同步；从公司 Mac 的访达里拖一个文件，可以直接丢进家里 Mac 上的聊天软件。
@@ -117,7 +116,7 @@ macOS、Windows 与 Linux 桌面端同时包含控制端与被控端，内置 10
 ## 快速上手
 
 1. **在被控设备上开启「允许控制」**（Mac、Windows 电脑、Linux 电脑或安卓设备）。macOS 首次使用时授予**屏幕录制**和**辅助功能**权限；Windows 无需额外设置。Linux 的 X11 开箱即用；GNOME Wayland 通过系统「屏幕共享」门户授权，单窗口模式另需可选的配套 GNOME Shell 扩展。
-2. **在控制端发起连接。** 使用原生 OpenUU 客户端（Mac、Windows、Linux、鸿蒙 HarmonyOS NEXT、iOS 或 Android），或在浏览器打开 [openuu.1kb.ren/web](https://openuu.1kb.ren/web/)。控制端不用安装任何东西；被控设备仍需安装 OpenUU。
+2. **在控制端发起连接。** 使用原生 OpenUU 客户端（Mac、Windows、Linux、iOS 或 Android），或在浏览器打开 [openuu.1kb.ren/web](https://openuu.1kb.ren/web/)。控制端不用安装任何东西；被控设备仍需安装 OpenUU。
    - **同一局域网**：选择自动发现的设备，输入访问密码。
    - **跨公网**：输入被控端显示的 9 位设备码和访问密码，或粘贴 `openuu://` 连接串。
 3. **打开单个软件窗口或整屏桌面。** 已信任的设备再次连接时无需输入密码。
@@ -147,7 +146,6 @@ OpenUU 最多尝试三个物理网卡 IPv4 地址，校验 STUN 回包后，用�
 | **macOS（Apple Silicon 与 Intel）** | 控制端 & 被控端 | `OpenUU-*-macOS-arm64.dmg`（Apple Silicon）<br />`OpenUU-*-macOS-x86_64.dmg`（Intel） | macOS 14.0+；支持窗口独立远程、整屏桌面、开机自启与启动后自动开启被控 |
 | **Windows (64 位)** | 控制端 & 被控端 | `OpenUU-*-Windows-x64-Setup.exe`（安装版）<br />`OpenUU-*-Windows-x64.zip`（便携版） | Windows 10 / 11 64 位；可选安装 `SYSTEM` 后台服务（锁屏解锁、UAC 控制），服务与便携模式均支持开机自启与启动后自动开启被控 |
 | **Linux (X11 & Wayland)** | 控制端 & 被控端 | `OpenUU-*-Linux-amd64.deb` / `arm64.deb`<br />`OpenUU-*-Linux-*.tar.gz` | Linux Mint 22.3+（X11）与 Ubuntu 24.04 / 26.04+（GNOME Wayland）；X11 原生支持 `XComposite` 单窗与整屏，Wayland 支持标准 `xdg-desktop-portal` 整屏及配套 GNOME 单窗增强扩展 |
-| **鸿蒙 HarmonyOS NEXT（PC / 平板 / 手机）** | 控制端 | [华为应用市场公开测试](https://openuu.1kb.ren/#harmonyos)<br />`OpenUU-*-HarmonyOS-unsigned-arm64.hap` | HarmonyOS NEXT（鸿蒙 PC `2in1`、平板、手机，`arm64`）；PC 端支持独立多窗口工作台，平板与手机支持自适应触控工作台 |
 | **Android** | 控制端 & 被控端 | `OpenUU-*-Android-arm64.apk` | Android 8.0+（`arm64-v8a`）；被控端提供基础（整屏）与多窗口（按应用）两种模式 |
 | **iOS / iPadOS** | 控制端 | `OpenUU-*-iOS-unsigned.ipa` | iOS 17.0+；未签名 IPA，需自签安装 |
 | **Web 浏览器** | 控制端 | [openuu.1kb.ren/web](https://openuu.1kb.ren/web/)<br />`OpenUU-*-Web-Client.zip`（自托管包） | Chrome / Edge / Safari 26+ / Firefox；画中画与 PWA 需 Chrome / Edge 116+。被控设备需安装 OpenUU。 |
@@ -192,15 +190,6 @@ mkdir openuu && tar -xzf OpenUU-*-Linux-x86_64.tar.gz -C openuu
 
 - **X11**：窗口独立远程（基于 `XComposite`）与整屏桌面开箱即用。
 - **GNOME Wayland**：整屏桌面通过 `xdg-desktop-portal` + PipeWire 实现，首次使用时 GNOME 会请你选择要共享的屏幕。窗口独立远程依赖随包附带的配套 GNOME Shell 扩展，OpenUU 会自动安装并启用；如果 GNOME Shell 尚未加载，注销并重新登录一次即可。
-
-</details>
-
-<details>
-<summary><b>鸿蒙 HarmonyOS NEXT（PC / 平板 / 手机）：华为应用市场公测与未签名 HAP 自签</b></summary>
-
-<br />
-
-推荐访问官网 [**openuu.1kb.ren/#harmonyos**](https://openuu.1kb.ren/#harmonyos) 直接加入**华为应用市场公开测试**（免开发者模式一键安装）。开发者也可下载 `OpenUU-*-HarmonyOS-unsigned-arm64.hap`（仅使用普通系统权限、无受限 ACL），修改 `bundleName` 后使用免费华为开发者调试证书自签安装（官网提供一键复制 AI 自动自签名提示词）。
 
 </details>
 
@@ -339,12 +328,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 # 无头 X11 + Wayland 端到端自动化验证：./scripts/verify-linux-e2e.sh
 ```
 
-**鸿蒙 HarmonyOS NEXT 控制端（PC / 平板 / 手机）**
-```bash
-./scripts/build-ohos.sh
-# 产物：./build/OpenUU-HarmonyOS-unsigned.hap
-```
-
 **Android 控制端 & 被控端**
 ```bash
 ./scripts/build-android.sh
@@ -425,7 +408,6 @@ node --test deploy/cloudflare-worker/test/browser-stun.test.mjs
 - `proto/openuu.proto`：跨平台 Protobuf v3 控制协议（H.264 / HEVC）
 - `apps/macos`：macOS 应用（SwiftUI + AppKit + ScreenCaptureKit + VideoToolbox）
 - `apps/windows`：Windows 应用（.NET 8 WPF + Win32/DWM + DXGI + Media Foundation）
-- `apps/ohos`：鸿蒙 HarmonyOS NEXT 三端通用控制端，适配 PC（`2in1`）、平板与手机（ArkTS + ArkUI + N-API C++ + OH_VideoDecoder）
 - `apps/ios`：iOS / iPadOS 应用（SwiftUI + UIKit + VideoToolbox）
 - `apps/android`：Android 应用（Kotlin + Jetpack Compose + MediaCodec）
 - `deploy/`：Docker Compose、Cloudflare Workers、官网，以及网页端静态文件（`deploy/cloudflare-worker/public/web/`）

@@ -56,7 +56,7 @@ impl FsPolicy {
 }
 
 pub fn supports_remote_files() -> bool {
-    !cfg!(any(target_os = "ios", target_env = "ohos"))
+    !cfg!(target_os = "ios")
 }
 
 fn default_root_str() -> &'static str {

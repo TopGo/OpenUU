@@ -33,7 +33,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 
-[target.'cfg(any(target_os = "ios", target_os = "android", target_env = "ohos"))'.dependencies]
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
 simple-dns = "0.13"
 
 [dev-dependencies]

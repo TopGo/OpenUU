@@ -976,7 +976,7 @@ mod platform_impl {
 }
 
 // ============================================================================
-// Unsupported OS Stub (iOS / Android / HarmonyOS)
+// Unsupported OS Stub (iOS / Android)
 // ============================================================================
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
