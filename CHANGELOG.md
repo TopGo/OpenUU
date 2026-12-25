@@ -4,6 +4,78 @@ This file tracks key updates for each OpenUU release and stays in sync with GitH
 
 本文件记录 OpenUU 各版本的核心更新内容，并与 GitHub Releases 发布说明保持同步。自 `v0.7.15` 起，所有发布说明均同步提供**英文**与**简体中文**版本。
 
+## [v0.13.0] - 2026-12-25
+
+### English
+
+**Upgrading from v0.12.5?** Update **both ends** for the new **Remote File Manager** (Finder-grade macOS window & Web UI, bidirectional resumable streaming, headless control-only connect), **Remote Terminal** (native POSIX PTY / Windows ConPTY with 256 KiB credit flow control and `SwiftTerm` VT100/256-color rendering on macOS), opt-in **Direct/P2P Unlimited Quality (`quality_mode = 99`)** (`16–80 Mbps`, 1:1 physical pixels, uncapped refresh rate), **exact full-frame change detection & immediate input-triggered capture wakeup** across Windows, Linux, and macOS Hosts ([#98](https://github.com/onekb/OpenUU/issues/98)), **cross-platform voice input / dictation fixes** (macOS, Windows, iOS, Android), and **Linux Host bidirectional clipboard sync**.
+
+#### 1. Remote File Manager & Bidirectional Resumable File Transfer
+- **Unified Host File Service (`openuu-core`).** Added `FsRequest` / `FsResponse` RPCs (`get_roots`, `list_dir`, `stat`, `mkdir`, `rename`, `delete`, `preview`, `download`, `cancel_transfer`) across macOS, Windows, and Linux Hosts with path canonicalization, root-delete protection, and optional restricted-root sandboxing. Enabled by default (`allow_remote_files = true`) and live-toggleable anytime in **Security & Permissions**.
+- **Dedicated Resumable File Stream (`StreamType::FileTransfer`).** Low-priority (`-1`) QUIC streaming with byte-offset resume (`offset`), atomic `.openuu.part` commits, mid-transfer cancellation, and relay-aware pacing (~384 KiB/s when sharing a relay with active video; full speed on LAN/P2P or headless relay).
+- **Finder-Grade macOS File Manager, Web UI & Headless Direct Connect.** Built a native `NavigationSplitView` + sortable multi-select `Table` window on macOS (clickable/editable breadcrumb path bar via `⌘L`, Quick Look preview for text/code/images, right-click context menu, Safari-style transfer popover, drag-onto-folder upload, **"Open Terminal Here"**) and an interactive File Manager overlay in OpenUU Web. Clicking **Files (`📁`)** or **Terminal (`>_`)** on any macOS Device List card (even when disconnected) opens a headless control-only session without starting video streaming.
+
+#### 2. Remote Terminal (Native PTY / ConPTY) with Credit-Based Flow Control
+- **Cross-Platform Host PTY (`openuu-core`).** Zero-external-dependency native POSIX PTY on macOS & Linux (`posix_openpt` / `TIOCSWINSZ`) and native `ConPTY` on Windows (`CreatePseudoConsole`), automatically cleaning up child shell processes on session disconnect. Enabled by default (`allow_remote_terminal = true`) and live-toggleable in **Security & Permissions**.
+- **Credit-Based Backpressure (`TermFlowCredit`).** Each terminal session maintains an independent 256 KiB credit window so heavy stdout bursts (`find /`, `yes`) never head-of-line block mouse, keyboard, or control frames over QUIC, relay, or WebRTC DataChannels.
+- **macOS `SwiftTerm` & Web Multi-Tab Terminal.** Full ANSI / VT100 / xterm-256color interactive rendering on macOS via `SwiftTerm` (`vim`, `htop`, `tmux`, Tab completion, arrow history, `Ctrl+C`/`Ctrl+D`, debounced `TermResize`, live link/RTT/geometry status bar, `⌘+`/`⌘-` font zoom, drag-local-files-to-upload into current `cwd`, **"Open in File Manager"**) plus a multi-tab terminal with a mobile accessory key bar (`ESC`, `TAB`, sticky `CTRL`/`ALT`, `Ctrl+C`, arrows, quick commands) on OpenUU Web.
+
+#### 3. Opt-In Direct/P2P Unlimited Quality Mode (`quality_mode = 99`, Desktop)
+- **Manual Opt-In in Settings (macOS, Windows, Linux).** Added a **Show Unlimited option in Quality menu (Direct/P2P only)** toggle (disabled by default) in Settings. When enabled, **Unlimited** appears in the proxy window quality menu on all non-relay direct links (LAN, Iroh Direct, Tailscale Direct, WebRTC P2P) and automatically falls back to Original (`1`) on relay paths.
+- **1:1 Uncapped Native Streaming & Smooth Bitrate Curve.** Bypasses dynamic resolution downscaling and `3200px`/`2560px` long-edge caps to stream native 1:1 physical pixels (auto-switching to HEVC above `4096px`) at uncapped display refresh rates (up to `240 Hz`), tuned to a smooth `16–80 Mbps` (`1.35×` burst) curve and exempted from `video_queue` direct-backlog forced stream-reset loops to eliminate Iroh P2P keyframe stutter.
+
+#### 4. Exact Frame Change Detection, Input-Triggered Capture Wakeup ([#98](https://github.com/onekb/OpenUU/issues/98)) & Linux Clipboard Sync
+- **Windows (`ScreenCaptureEngine`, `InputInjector`, `MultiWindowCaptureManager`).** Replaced the sparse `64×48` pixel-hash check with an exact full-frame BGRA comparison (`Span<byte>.SequenceEqual`) so 1-pixel UI updates (button hover, caret blink, checkboxes) are never dropped while truly static screens still send 0 bytes, and added `AutoResetEvent` immediate capture wakeup on remote mouse/scroll/key/text input.
+- **Linux (`BgraVideoEncoder`, `HostSessionCoordinator`).** Replaced `fast_sample_hash` (~2048 samples) with exact full-frame `bgrx_frames_equal` comparison (ignoring the X/alpha padding byte) and `Condvar::wait_timeout` immediate input wakeup, plus **bidirectional text clipboard sync** on Linux Hosts.
+- **macOS (`ScreenCaptureEngine`, `InputInjector`, `MultiWindowCaptureManager`).** Wired user input events to a debounced 90 ms on-demand probe (`SCScreenshotManager.captureSampleBuffer` + `pixelBuffersEqual`) that cancels automatically when ScreenCaptureKit delivers a frame, catching subtle WindowServer-missed updates with zero extra idle bandwidth.
+
+#### 5. Cross-Platform Voice Input / Dictation Fixes & Android Pointer Cursor Mapping
+- **macOS (`ProxyInteractiveView`).** Commit remaining marked text in `unmarkText()` instead of discarding it, implement `attributedSubstring` and `.textAlternatives`, and expose `AXTextArea` Accessibility text-input semantics for system Dictation and third-party voice IMEs.
+- **Windows (`ProxyWindow`).** Embedded a transparent TSF/UIA `TextBox` sink (`ImeTextSink`) inside `InteractiveSurface` so Windows Voice Typing (`Win+H`) and modern TSF voice IMEs reliably deliver dictated text without breaking shortcuts or CJK IME composition.
+- **iOS (`DirectRemoteIMETextField`) & Android (`DirectRemoteImeEditText`, `AndroidRemoteInputMapper`).** Overrode `unmarkText()` / `insertDictationResult(_:)` with incremental prefix tracking on iOS so active streaming Dictation isn't interrupted; overrode `finishComposingText()` / `commitText(...)` with in-place `Editable.replace(...)` on Android so continuous voice recording isn't aborted, and added external mouse/trackpad remote cursor shape mapping on Android.
+
+#### 6. Window Ergonomics, Resize Stability & UI Polish
+- **macOS WeChat 4.2 Preview Window Close Safety (`AXWindowLookup`).** Non-main WeChat windows now try `Esc` first, and preview/frameless/floating windows (`图片和视频`) never fall back to `AXCloseButton` or `⌘W`, preventing accidental closure of the main WeChat window.
+- **Proxy Resize Anti-Oscillation & Headless Windows Clamping.** Added `ProxyWindowResizePolicy` on macOS and DWM work-area clamping in Windows `InputInjector.ResizeWindow` to eliminate aspect-ratio bounce against Full Desktop or headless/monitor-off Windows hosts.
+- **Live Link Route in Video Debug HUD & Windows Button Wrapping ([#79](https://github.com/onekb/OpenUU/issues/79)).** Added live connection path & RTT (`Link: LAN / P2P / Relay`) to the macOS and Windows video debug HUD across all 10 locales, and wrapped Windows `MainWindow` action buttons to prevent clipping on narrow widths.
+
+**Installation.** End active sessions before updating. macOS DMGs (`arm64` and `x86_64`) are signed with our organization `Developer ID Application` certificate and Hardened Runtime. Windows packages and plugins are unsigned. Android uses build `1300`. iOS unsigned IPA requires sideload signing. *(Note: HarmonyOS NEXT is not included in `v0.13.0` and remains on `v0.12.5` while its next update is being finalized.)* Verify downloads with [SHA256SUMS.txt](https://github.com/onekb/OpenUU/releases/download/v0.13.0/SHA256SUMS.txt).
+
+### 简体中文
+
+**从 v0.12.5 升级？** 建议**两端同步更新**以解锁全新的**远程文件管理**（macOS Finder 级独立窗口与网页版界面、双向断点续传、无画面直连）、**远程终端**（跨平台原生 POSIX PTY / Windows ConPTY、256 KiB 信用流控、macOS `SwiftTerm` 真终端渲染）、桌面端手动开启的**直连 / P2P「无限制画质（`quality_mode = 99`）」**（`16–80 Mbps`、1:1 原生物理像素、满刷新率）、Windows / Linux / macOS 被控端**全帧精确变化检测与输入即时唤醒采集**（[#98](https://github.com/onekb/OpenUU/issues/98)）、**全平台语音输入 / 听写修复**（macOS、Windows、iOS、Android），以及 **Linux 被控端双向剪贴板同步**。
+
+#### 1. 远程文件管理与双向断点续传
+- **核心统一文件服务（`openuu-core`）。** macOS、Windows、Linux 被控端统一支持根目录/盘符枚举、目录浏览、创建目录、重命名、永久删除、轻量预览、下载与取消，内置路径规范化与根目录删除保护；默认开启（`允许远程文件管理`），可在「安全与权限」中随时热切换关闭。
+- **独立低优流式传输（`StreamType::FileTransfer`）。** 基于独立低优先级（`-1`）QUIC 流实现任意大文件双向传输、`offset` 断点续传与 `.openuu.part` 原子落盘；中继模式且同时传输画面时自动温和限速（~384 KiB/s）保障远控流畅度，局域网与 P2P 全速跑满。
+- **Finder 级 macOS 文件管理、网页版界面与一键无头直连。** macOS 控制端采用 `NavigationSplitView` + 可排序多选 `Table`、可点击/编辑面包屑路径栏（`⌘L`）、文本/代码/图片免下载 Quick Look 预览、完整右键菜单、Safari 风格顶部传输队列 Popover、拖入文件夹上传及**「在此打开终端」**联动；网页版同步提供可视化文件管理器。在 macOS「设备列表」卡片（即使尚未连接）或底部抽屉点击 `📁 文件` / `>_ 终端`，可直接建立**无画面直连会话**（不拉视频流、无需录屏权限）。
+
+#### 2. 远程终端（原生 PTY / ConPTY）与信用窗口流控
+- **跨平台零外部依赖 PTY 后端（`openuu-core`）。** macOS / Linux 采用原生 POSIX PTY，Windows 采用原生 `ConPTY`，断开连接自动清理全部子 Shell 进程；默认开启（`允许远程终端`），可在「安全与权限」中随时关闭。
+- **256 KiB 信用窗口流控（`TermFlowCredit`）。** 每个终端会话独立维护 256 KiB 信用流控窗口，即使远端海量刷屏输出（`find /`、`yes`）也不会阻塞鼠标、键盘和控制心跳，兼容所有 QUIC / 中继 / WebRTC 通道。
+- **macOS `SwiftTerm` 真终端与网页版多标签终端。** macOS 接入 `SwiftTerm` 原始字节流渲染，完整支持 256 色、`vim`、`htop`、`tmux`、Tab 补全、方向键历史、`Ctrl+C`/`Ctrl+D`、50 ms 防抖 `TermResize`、底部链路/延迟/行列尺寸状态栏、`⌘+`/`⌘-` 字号缩放、拖拽本地文件直接上传至当前目录及**「在文件管理中打开」**；网页版支持多标签终端与手机端虚拟扩展按键条（`ESC / TAB / CTRL 锁定 / ALT / Ctrl+C / 方向键 / 快捷命令`）。
+
+#### 3. 直连 / P2P「无限制画质（`quality_mode = 99`）」（桌面端）
+- **设置页手动开启门槛（macOS / Windows / Linux）。** 在设置页新增默认关闭的「在画质菜单中显示『无限制』档位（仅直连/P2P）」开关；开启后在所有非中继直连链路（局域网、Iroh 直连、Tailscale 直连、WebRTC P2P）下可选「无限制」，走中继时自动隐藏并回退至「原画」。
+- **1:1 原生满刷直传与流畅码率调优。** 开启后被控端跳过动态分辨率与 `3200px`/`2560px` 长边限制，严格按 1:1 原生物理像素采集编码（长边 `> 4096px` 自动切 HEVC）、跟随显示器刷新率（最高 `240 Hz`）；码率曲线调优至 `16–80 Mbps`（峰值 `1.35×`），并解除直连路径 `video_queue` 强制掐流重发 IDR 的死循环，消除 Iroh P2P 直连下的高码率周期卡顿。
+
+#### 4. 全帧精确变化检测、输入即时唤醒采集（[#98](https://github.com/onekb/OpenUU/issues/98)）与 Linux 双向剪贴板
+- **Windows（`ScreenCaptureEngine` / `InputInjector` / `MultiWindowCaptureManager`）。** 用全帧 BGRA 精确对比（`Span<byte>.SequenceEqual`）替代原先的 `64×48` 稀疏抽样哈希，彻底解决按钮高亮、输入光标闪烁、复选框等微小局部变化被误判为无变化而停在旧帧的问题，完全静止画面仍保持 0 流量；鼠标/滚轮/键盘/文本输入后通过 `AutoResetEvent` 立即唤醒采集循环。
+- **Linux（`BgraVideoEncoder` / `HostSessionCoordinator`）。** 用全帧 `bgrx_frames_equal` 精确比对替代约 2048 采样点哈希，采集循环改用 `Condvar::wait_timeout` 收到输入即时唤醒；同时**新增 Linux 被控端双向文本剪贴板同步**。
+- **macOS（`ScreenCaptureEngine` / `InputInjector` / `MultiWindowCaptureManager`）。** 接入输入后 90 ms 防抖按需探测（`SCScreenshotManager.captureSampleBuffer` + `pixelBuffersEqual`），若 ScreenCaptureKit 正常推送新帧则自动取消，兜底补捉 WindowServer 漏报的局部刷新且空闲零额外流量。
+
+#### 5. 全平台语音输入 / 听写修复与 Android 外接指针光标映射
+- **macOS（`ProxyInteractiveView`）。** 修复 `unmarkText()` 直接丢弃未提交组合文本导致系统听写及语音输入法丢字的问题，补齐 `attributedSubstring`、`.textAlternatives` 与 Accessibility `AXTextArea` 文本框语义。
+- **Windows（`ProxyWindow`）。** 在 `InteractiveSurface` 内嵌透明 TSF/UIA `TextBox` 接收器（`ImeTextSink`），使 Windows 自带语音输入（`Win+H`）与现代 TSF 语音输入法稳定上屏，同时不影响快捷键与中文拼音输入。
+- **iOS（`DirectRemoteIMETextField`）与 Android（`DirectRemoteImeEditText` / `AndroidRemoteInputMapper`）。** iOS 覆写 `unmarkText()` 与 `insertDictationResult(_:)` 并在系统流式听写期间改用增量前缀追踪；Android 覆写 `finishComposingText()` / `commitText(...)` 并改为原地 `Editable.replace(...)` 避免打断连续语音录音，同时新增 Android 外接鼠标/触控板远端光标形状映射。
+
+#### 6. 窗口交互稳定性与界面细节打磨
+- **macOS 微信 4.2「图片和视频」预览窗防误关（`AXWindowLookup`）。** 非主窗口的微信子窗优先发 `Esc` 关闭，预览/无边框/悬浮窗严禁回退触发 `AXCloseButton` 或 `⌘W`，防止误关微信主窗口。
+- **代理窗口缩放防抖与 Windows 熄屏/无头宿主保护。** 抽离 macOS `ProxyWindowResizePolicy` 并强化 Windows `InputInjector.ResizeWindow` 的 DWM 工作区边界收拢，消除连接整屏或熄屏无头 Windows 宿主时的宽高比弹跳。
+- **视频调试浮窗新增实时连接链路 + Windows 按钮自动换行（[#79](https://github.com/onekb/OpenUU/issues/79)）。** macOS 与 Windows 视频调试浮窗（全 10 语种）新增实时链路路径与延迟行，修复 Windows 主窗口窄宽度下操作按钮被裁切的问题。
+
+**安装说明。** 更新前请先断开正在进行的远控会话。macOS 双架构 DMG（`arm64` 与 `x86_64`）均已使用组织 `Developer ID Application` 证书与 Hardened Runtime 签名；Windows 安装包与插件未签名；Android 版本号为 `1300`；iOS 未签名 IPA 需自签安装。*（注：本次 `v0.13.0` 暂不包含鸿蒙 HarmonyOS NEXT 安装包更新，鸿蒙端维持 `v0.12.5`，待新版本收尾后单独同步。）* 下载后可通过 [SHA256SUMS.txt](https://github.com/onekb/OpenUU/releases/download/v0.13.0/SHA256SUMS.txt) 校验文件完整性。
+
 ## [v0.13.0-exp.7] - 2026-12-24 (Beta Pre-release)
 
 ### English

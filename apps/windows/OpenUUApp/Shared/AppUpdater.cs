@@ -15,7 +15,7 @@ public static class AppVersion
     public const string Fallback = "0.13.0";
     /// Non-empty prerelease suffix (e.g. "exp.1") marks a Beta build and shows the BETA tag.
     /// Leave empty ("") on stable releases.
-    public const string PrereleaseTag = "exp.7";
+    public const string PrereleaseTag = "";
 
     public static string Current
     {
